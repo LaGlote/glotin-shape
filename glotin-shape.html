@@ -885,7 +885,7 @@ function showTuto(name){
 }
 
 /* ================= versions ================= */
-const APP_VERSION="5.0";
+const APP_VERSION="5.1";
 
 function _jsErrLog(txt){ try{ S.jsErrLog=(S.jsErrLog||[]).slice(-9); S.jsErrLog.push(txt); save(); }catch(e){} }
 function _jsErrShow(msg){ var b=document.getElementById("jsErr"); if(!b){ b=document.createElement("div"); b.id="jsErr"; b.style.cssText="position:fixed;bottom:70px;left:10px;right:10px;background:#e5484d;color:#fff;padding:10px;border-radius:12px;z-index:99999;font-size:.8rem"; document.body.appendChild(b);} b.textContent="Erreur JS: "+msg+" — v"+APP_VERSION; }
@@ -903,7 +903,8 @@ if(typeof window!=="undefined"){
   });
 }
 const VERSIONS=[
-             {v:"5.0",d:"27 déc. 2026",t:"Récupération automatique",x:["Coach Rock détecte un appareil vierge et propose automatiquement de restaurer tes données depuis la sauvegarde GitHub (nombre de membres et date affichés)","Restauration en un clic : profils, séances, pesées, assiettes reviennent, clés locales conservées","Une seule proposition par jour pour ne pas harceler"]},
+              {v:"5.1",d:"27 déc. 2026",t:"Sauvegardes par membre",x:["Chaque profil a désormais son propre fichier de sauvegarde : glotin-shape-backup-jerome.json, glotin-shape-backup-leny.json, etc.","Toi et Lény ne pouvez plus vous écraser mutuellement vos données : chacun sauvegarde et restaure indépendamment","Sur un appareil vierge, Coach Rock liste les sauvegardes disponibles et propose de restaurer celle de ton choix"]},
+{v:"5.0",d:"27 déc. 2026",t:"Récupération automatique",x:["Coach Rock détecte un appareil vierge et propose automatiquement de restaurer tes données depuis la sauvegarde GitHub (nombre de membres et date affichés)","Restauration en un clic : profils, séances, pesées, assiettes reviennent, clés locales conservées","Une seule proposition par jour pour ne pas harceler"]},
 {v:"4.9",d:"27 déc. 2026",t:"Vérification des mises à jour fiable",x:["La vérification ne suppose plus que le fichier s appelle index.html : Coach Rock lit la liste des fichiers du repo et trouve le HTML tout seul (index.html en priorité)","Erreur explicite avec le code GitHub et un rappel de l orthographe attendue (ex : laglote/glotin-shape)","Message de succès précise le nom du fichier vérifié"]},
 {v:"4.8",d:"27 déc. 2026",t:"Coach Rock veille sur tes mises à jour",x:["Coach Rock interroge ton repo GitHub à chaque ouverture : si une mise à jour est en ligne, il te la propose (oui = rechargement immédiat, non = il reproposera à la prochaine ouverture)","Bouton Vérifier les mises à jour dans Réglages, compteur anti-cache intégré au rechargement","Le champ Token affiche désormais Déjà enregistré : ton token ne disparaît pas, il était juste masqué pour ta sécurité","Balises anti-cache ajoutées : le signet charge plus vite la nouvelle version"]},
 {v:"4.7",d:"27 déc. 2026",t:"Compléments lisibles sur iPhone",x:["Tableau du stock redimensionné pour l écran iPhone : en-têtes raccourcis (Compl., Marque, Reste, Dose, Pérem., Statut)","Police et marges resserrées, retour à la ligne autorisé : plus aucune colonne coupée sur les bords","Colonne Actions allégée (icône seule)"]},
@@ -1807,8 +1808,21 @@ async function checkRestore(){
   if(S.restoreAsked===today()) return;
   if(!S.gh||!S.gh.repo||!S.gh.token) return;
   try{
-    const url="https://api.github.com/repos/"+S.gh.repo+"/contents/glotin-shape-backup.json";
-    const r=await fetch(url,{headers:{"Authorization":"Bearer "+S.gh.token,"Accept":"application/vnd.github+json"},cache:"no-store"});
+    const hd={"Authorization":"Bearer "+S.gh.token,"Accept":"application/vnd.github+json"};
+    const rl=await fetch("https://api.github.com/repos/"+S.gh.repo+"/contents/",{headers:hd,cache:"no-store"});
+    if(!rl.ok) return;
+    const fl=await rl.json();
+    const bks=(Array.isArray(fl)?fl:[]).filter(x=>/^glotin-shape-backup.*\.json$/i.test(x.name||""));
+    if(!bks.length) return;
+    let f=bks[0];
+    if(bks.length>1){
+      const choix=prompt("Coach Rock : plusieurs sauvegardes trouvées :\n"+bks.map(b=>b.name.replace(/^glotin-shape-backup-/i,"").replace(/\.json$/i,"")).join(", ")+"\n\nLaquelle restaurer ? (tape le nom)","");
+      if(!choix) return;
+      const want=bkSlug(choix);
+      f=bks.find(b=>b.name.toLowerCase().indexOf(want)>-1)||bks.find(b=>bkSlug(b.name.replace(/^glotin-shape-backup-/i,"").replace(/\.json$/i,""))===want);
+      if(!f){ alert("Aucune sauvegarde ne correspond à "+choix+"."); return; }
+    }
+    const r=await fetch(f.url,{headers:hd,cache:"no-store"});
     if(!r.ok) return;
     const j=await r.json();
     const d=JSON.parse(b64d(j.content));
@@ -1846,10 +1860,12 @@ function renderGhNote(){
   const tok=S.gh&&S.gh.token?"🔑 Token enregistré sur cet appareil (jamais affiché).":"";
   n.innerHTML=!ok?"Non configurée. "+tok:(S.gh.err?"⚠️ "+S.gh.err:last===null?"Configurée (token enregistré), pas encore exécutée.":"✅ Dernière sauvegarde : "+(last===0?"aujourd'hui":"il y a "+last+" jour(s)")+" "+tok);
 }
+function bkSlug(s){ return (s||"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9]+/g,"-").replace(/^-+|-+$/g,"")||"default"; }
+function bkFile(){ const p=P(); return "glotin-shape-backup-"+(p&&p.name?bkSlug(p.name):"default")+".json"; }
 async function ghBackup(silent){
   if(!S.gh||!S.gh.repo||!S.gh.token){ if(!silent) alert("Renseigne le repo et le token GitHub dans Réglages 💾"); return; }
   try{
-    const url="https://api.github.com/repos/"+S.gh.repo+"/contents/glotin-shape-backup.json";
+    const url="https://api.github.com/repos/"+S.gh.repo+"/contents/"+bkFile();
     let sha=null;
     const r=await fetch(url,{headers:{"Authorization":"Bearer "+S.gh.token,"Accept":"application/vnd.github+json"}});
     if(r.ok){ const j=await r.json(); sha=j.sha; }
