@@ -2,6 +2,9 @@
 <html lang="fr">
 <head>
 <meta charset="UTF-8" />
+    <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
+    <meta http-equiv="Pragma" content="no-cache" />
+    <meta http-equiv="Expires" content="0" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
 <title>Glot'in Shape</title>
 <meta name="theme-color" content="#0f172a" />
@@ -444,6 +447,7 @@
           <div style="align-self:end"><button class="chip" onclick="ghBackup(false)">Sauvegarder maintenant</button></div>
         </div>
         <div class="note" id="ghNote"></div>
+        <button class="chip" onclick="checkUpdate(true)">🔄 Vérifier les mises à jour</button>
       </div>
       <div class="card" style="padding:14px">
         <h2 style="font-size:1rem">🩺 Diagnostics</h2>
@@ -627,7 +631,7 @@ function nav(view){
       :'<p class="stock-ok" style="font-size:.88rem">✅ Dernière sauvegarde : il y a '+last+' jour(s). Prochaine suggérée sous '+(7-last)+' jour(s).</p>';
     document.getElementById('mistralKey').value=S.mistralKey||'';
     document.getElementById('keyNote').innerHTML=S.mistralKey?'✅ Clé enregistrée. Mode IA actif.':'';
-    try{ document.getElementById('ghRepo').value=(S.gh&&S.gh.repo)||''; document.getElementById('ghToken').value=''; renderGhNote(); }catch(e){} try{ renderDiag(); }catch(e){}
+    try{ document.getElementById('ghRepo').value=(S.gh&&S.gh.repo)||''; const tk=document.getElementById('ghToken'); tk.value=''; tk.placeholder=(S.gh&&S.gh.token)?'✅ Déjà enregistré — laisse vide pour le conserver':'github_pat_...'; renderGhNote(); }catch(e){} try{ renderDiag(); }catch(e){}
   }
   if(rockInit) renderChips();
 }
@@ -881,7 +885,7 @@ function showTuto(name){
 }
 
 /* ================= versions ================= */
-const APP_VERSION="4.7";
+const APP_VERSION="4.8";
 
 function _jsErrLog(txt){ try{ S.jsErrLog=(S.jsErrLog||[]).slice(-9); S.jsErrLog.push(txt); save(); }catch(e){} }
 function _jsErrShow(msg){ var b=document.getElementById("jsErr"); if(!b){ b=document.createElement("div"); b.id="jsErr"; b.style.cssText="position:fixed;bottom:70px;left:10px;right:10px;background:#e5484d;color:#fff;padding:10px;border-radius:12px;z-index:99999;font-size:.8rem"; document.body.appendChild(b);} b.textContent="Erreur JS: "+msg+" — v"+APP_VERSION; }
@@ -899,7 +903,8 @@ if(typeof window!=="undefined"){
   });
 }
 const VERSIONS=[
-          {v:"4.7",d:"27 déc. 2026",t:"Compléments lisibles sur iPhone",x:["Tableau du stock redimensionné pour l écran iPhone : en-têtes raccourcis (Compl., Marque, Reste, Dose, Pérem., Statut)","Police et marges resserrées, retour à la ligne autorisé : plus aucune colonne coupée sur les bords","Colonne Actions allégée (icône seule)"]},
+           {v:"4.8",d:"27 déc. 2026",t:"Coach Rock veille sur tes mises à jour",x:["Coach Rock interroge ton repo GitHub à chaque ouverture : si une mise à jour est en ligne, il te la propose (oui = rechargement immédiat, non = il reproposera à la prochaine ouverture)","Bouton Vérifier les mises à jour dans Réglages, compteur anti-cache intégré au rechargement","Le champ Token affiche désormais Déjà enregistré : ton token ne disparaît pas, il était juste masqué pour ta sécurité","Balises anti-cache ajoutées : le signet charge plus vite la nouvelle version"]},
+{v:"4.7",d:"27 déc. 2026",t:"Compléments lisibles sur iPhone",x:["Tableau du stock redimensionné pour l écran iPhone : en-têtes raccourcis (Compl., Marque, Reste, Dose, Pérem., Statut)","Police et marges resserrées, retour à la ligne autorisé : plus aucune colonne coupée sur les bords","Colonne Actions allégée (icône seule)"]},
 {v:"4.6",d:"27 déc. 2026",t:"Clés protégées à l import",x:["Correction : importer une sauvegarde n efface plus ta clé API Mistral ni ton token GitHub enregistrés sur l appareil","Les clés restent strictement locales : jamais dans les fichiers de sauvegarde, jamais effacées par un import"]},
 {v:"4.5",d:"27 déc. 2026",t:"Le vrai coupable du 409 démasqué",x:["Correction : GitHub refusait la sauvegarde car elle contenait des secrets (clé Mistral, token). Les secrets sont désormais automatiquement exclus du fichier de sauvegarde","Les clés restent protégées dans ton iPhone : elles ne quittent jamais l appareil","La sauvegarde contient tout le reste : profils, séances, assiettes, pesées, préférences"]},
 {v:"4.4",d:"27 déc. 2026",t:"Diagnostics des erreurs",x:["Capture enrichie des erreurs JS : fichier, ligne et pile d appel affichés au lieu du vague Script error de Safari","Détection des promesses rejetées non gérées (cause fréquente des erreurs invisibles)","Nouvelle carte Diagnostics dans Réglages : historique des 5 dernières erreurs enregistrées"]},
@@ -1809,7 +1814,8 @@ function renderGhNote(){
   const n=document.getElementById("ghNote"); if(!n) return;
   const ok=S.gh&&S.gh.repo&&S.gh.token;
   const last=S.gh&&S.gh.last?daysBetween(S.gh.last,today()):null;
-  n.innerHTML=!ok?"Non configurée.":(S.gh.err?"⚠️ "+S.gh.err:last===null?"Configurée, pas encore exécutée.":"✅ Dernière sauvegarde : "+(last===0?"aujourd'hui":"il y a "+last+" jour(s)"));
+  const tok=S.gh&&S.gh.token?"🔑 Token enregistré sur cet appareil (jamais affiché).":"";
+  n.innerHTML=!ok?"Non configurée. "+tok:(S.gh.err?"⚠️ "+S.gh.err:last===null?"Configurée (token enregistré), pas encore exécutée.":"✅ Dernière sauvegarde : "+(last===0?"aujourd'hui":"il y a "+last+" jour(s)")+" "+tok);
 }
 async function ghBackup(silent){
   if(!S.gh||!S.gh.repo||!S.gh.token){ if(!silent) alert("Renseigne le repo et le token GitHub dans Réglages 💾"); return; }
@@ -2184,6 +2190,28 @@ renderChangelog();
 try{ renderProfileBilan(); }catch(e){}
 try{ phaseSwitchNotice(); }catch(e){}
 try{ if(S.gh&&S.gh.repo&&S.gh.token&&(!S.gh.last||daysBetween(S.gh.last,today())>=1)) ghBackup(true); }catch(e){}
+async function checkUpdate(manual){
+  const repo=(S.gh&&S.gh.repo)||"laglote/glotin-shape";
+  for(const br of ["main","master"]){
+    try{
+      const r=await fetch("https://raw.githubusercontent.com/"+repo+"/"+br+"/index.html?nc="+Date.now(),{cache:"no-store"});
+      if(!r.ok) continue;
+      const t=await r.text();
+      const m=t.match(/APP_VERSION="([0-9.]+)"/); if(!m) continue;
+      const remote=m[1];
+      if(remote!==APP_VERSION){
+        if(confirm("Coach Rock : une mise à jour est dispo sur GitHub !\n\nTa version : v"+APP_VERSION+" | En ligne : v"+remote+"\n\nMettre à jour maintenant ? (recommandé)")){
+          location.href=location.pathname.split("?")[0]+"?v="+remote+"."+Date.now();
+        }else{ if(manual) alert("OK, Coach Rock reproposera la mise à jour à la prochaine ouverture ! 💪"); }
+        return remote;
+      }else{ if(manual) alert("✅ Tu es à jour : v"+APP_VERSION+" ! Aucune mise à jour en ligne, champion."); return remote; }
+      break;
+    }catch(e){ if(manual){ alert("Impossible de joindre GitHub : "+e.message); return null; } }
+  }
+  if(manual) alert("Impossible de lire le repo "+repo+" (branches main/master introuvables ou pas de réseau).");
+  return null;
+}
+try{ setTimeout(function(){ checkUpdate(false); },1500); }catch(e){}
 try{ rockAskWeight(); }catch(e){}
 try{ if(S.reWeighTomorrow&&S.reWeighMorning!==today()){ const hh=new Date().getHours(); if(hh>=6&&hh<11){ S.reWeighMorning=today(); save(); const r=prompt("🗿 Coach Rock : pesée de contrôle du matin ! Comme convenu, monte sur la balance À JEUN et donne-moi ton poids en kg :",""); if(r){ const v=parseFloat(String(r).replace(",",".")); if(isFinite(v)&&v>=30&&v<=300){ const p=P(); p.weights.push({date:today(),kg:Math.round(v*10)/10,waist:null,hh:new Date().getHours()}); p.profile.w=Math.round(v*10)/10; S.reWeighTomorrow=null; save(); try{ renderWeightChart(); renderWeightTable(); renderProfileBilan(); }catch(e){} alert("Pesée de contrôle enregistrée : "+v+" kg à jeun ✅ Celle-ci compte, elle est comparable à ta référence !"); } } } } }catch(e){}
 try{ document.getElementById('rockFabAva').innerHTML=rockAva('width="52" height="52"'); }catch(e){}
