@@ -168,7 +168,8 @@
   </header>
 
   <div class="tabs">
-    <button class="tab active" data-tab="prog" onclick="nav('prog')">🏋️ Programme</button>
+    <button class="tab active" data-tab="accueil" onclick="nav('accueil')">🏠 Accueil</button>
+    <button class="tab" data-tab="prog" onclick="nav('prog')">🏋️ Programme</button>
     <button class="tab" data-tab="seance" onclick="nav('seance')">⏱️ Séance</button>
     <button class="tab" data-tab="diet" onclick="nav('diet')">🥗 Nutrition</button>
     <button class="tab" data-tab="assiette" onclick="nav('assiette')">🍽️ Assiettes</button>
@@ -176,6 +177,11 @@
     <button class="tab" data-tab="stock" onclick="nav('stock')">💊 Compléments</button>
     <button class="tab" data-tab="famille" onclick="nav('famille')">👨‍👩‍👧 Famille</button>
     <button class="tab" data-tab="reglages" onclick="nav('reglages')">⚙️ Réglages</button>
+  </div>
+
+  <!-- ===== ACCUEIL ===== -->
+  <div id="view-accueil" class="hidden">
+    <div id="homeCard"></div>
   </div>
 
   <!-- ===== PROFIL / QUESTIONNAIRE ===== -->
@@ -421,6 +427,19 @@
       <h2>💾 Données</h2>
       <p style="font-size:.9rem;color:var(--muted);margin-bottom:10px">Toutes les données sont stockées localement dans ce navigateur. Exporte régulièrement pour sauvegarder.</p>
       <div id="backupNote"></div>
+      <div class="card" style="padding:12px">
+        <h2 style="font-size:1rem">☁️ Sauvegarde automatique GitHub</h2>
+        <p style="font-size:.78rem;color:var(--muted);margin:6px 0">Tes données sont envoyées automatiquement dans ton repo GitHub (fichier glotin-shape-backup.json) à chaque ouverture de l'appli. Crée un token sur github.com/settings/tokens (permission Contents: Read and write). Le token reste dans ce navigateur.</p>
+        <div class="row">
+          <div><label>Repo (propriétaire/nom)</label><input id="ghRepo" placeholder="laglote/glotin-shape"/></div>
+          <div><label>Token GitHub</label><input id="ghToken" type="password" placeholder="github_pat_..."/></div>
+        </div>
+        <div class="row" style="margin-top:6px">
+          <div><label>Statut</label><button class="btn ghost" style="margin-top:0" onclick="saveGh()">💾 Activer / Mettre à jour</button></div>
+          <div style="align-self:end"><button class="chip" onclick="ghBackup(false)">Sauvegarder maintenant</button></div>
+        </div>
+        <div class="note" id="ghNote"></div>
+      </div>
       <button class="btn" onclick="exportJSON()">⬇️ Exporter toutes les données (JSON)</button>
       <button class="btn ghost" onclick="exportCSV()">⬇️ Exporter le suivi de poids (CSV)</button>
       <div class="row" style="margin-top:6px">
@@ -499,14 +518,91 @@ function newMember(){
   document.getElementById('qName').value=n;
 }
 
+/* ================= accueil ================= */
+function renderAccueil(){
+  const box=document.getElementById("homeCard"); if(!box) return;
+  const p=P();
+  if(!p||!p.profile){
+    box.innerHTML=`<div class="card" style="text-align:center">
+      <h2>Welcome to Glot'in Shape 💪</h2>
+      <p style="color:var(--muted)">Ton coach Rock de poche : programme, assiettes, pesées, famille.</p>
+      ${rockAva('width="72" height="72" style="margin:10px auto"')}
+      <p style="font-size:.9rem"><b>Coach Rock :</b> bienvenue ! Commence par ton profil, je m occupe du reste 🔥</p>
+      <button class="btn" onclick="nav('quiz')">📋 Créer mon profil</button>
+    </div>`;
+    return;
+  }
+  const tg=targetsFor(), tot=dayTotals();
+  const kcalPct=Math.min(100,Math.round(tot.kcal/tg.kcal*100));
+  const protPct=Math.min(100,Math.round(tot.p/tg.prot*100));
+  const ring=(pct,label,val,goal,color)=>`<div style="flex:1;text-align:center;min-width:90px">
+    <svg width="96" height="96" viewBox="0 0 96 96" style="max-width:100%">
+      <circle cx="48" cy="48" r="40" fill="none" stroke="var(--line)" stroke-width="10"/>
+      <circle cx="48" cy="48" r="40" fill="none" stroke="${color}" stroke-width="10" stroke-linecap="round"
+        stroke-dasharray="${(251.3*pct/100).toFixed(1)} 251.3" transform="rotate(-90 48 48)"/>
+      <text x="48" y="46" text-anchor="middle" font-size="17" font-weight="800" fill="var(--txt)">${pct}%</text>
+      <text x="48" y="62" text-anchor="middle" font-size="9" fill="var(--muted)">${label}</text>
+    </svg>
+    <div style="font-size:.78rem;color:var(--muted)"><b style="color:var(--txt)">${val}</b>/${goal}</div>
+  </div>`;
+  const w=p.weights||[];
+  const lastW=w.length?w[w.length-1]:null;
+  const prevW=w.length>1?w[w.length-2]:null;
+  const dW=lastW&&prevW?Math.round((lastW.kg-prevW.kg)*10)/10:null;
+  const seancesSem=p.journal.filter(j=>daysBetween(j.date,today())<=7).length;
+  const h=new Date().getHours();
+  const hello=h<12?"Bonjour":h<18?"Bon après-midi":"Bonsoir";
+  const ghOk=S.gh&&S.gh.repo&&S.gh.token;
+  const ghLast=S.gh&&S.gh.last?daysBetween(S.gh.last,today()):null;
+  box.innerHTML=`
+  <div class="card">
+    <h2>${rockAva('width="40" height="40" style="vertical-align:middle;margin-right:6px"')}${hello}, ${p.name} !</h2>
+    <p style="font-size:.85rem;color:var(--muted)">${fmtLong(today())} · ${goalLabel2(p.profile.goal)}${p.profile.phase?" · phase "+(currentPhase()==='masse'?"prise de masse 🍞":"sèche 🔥"):""}</p>
+    <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:12px">
+      ${ring(kcalPct,"kcal",Math.round(tot.kcal),tg.kcal,"var(--accent)")}
+      ${ring(protPct,"protéines",Math.round(tot.p)+" g",tg.prot+" g","var(--accent2)")}
+    </div>
+    <div class="row" style="margin-top:12px;gap:8px">
+      <button class="btn" style="margin:0" onclick="nav('assiette')">🍽️ Noter un repas</button>
+      <button class="btn ghost" style="margin:0" onclick="nav('seance')">⏱️ Ma séance</button>
+    </div>
+  </div>
+  <div class="row" style="margin-top:2px">
+    <div class="card" style="flex:1;min-width:150px">
+      <h2 style="font-size:1rem">⚖️ Poids</h2>
+      ${lastW?`<div style="font-size:1.5rem;font-weight:800">${lastW.kg} kg</div>
+      <div style="font-size:.8rem;color:var(--muted)">${dW===null?"premier relevé":dW>0?"▲ +"+dW+" kg":dW<0?"▼ "+Math.abs(dW)+" kg":"= stable"}</div>`
+      :`<p style="font-size:.85rem;color:var(--muted)">Aucune pesée</p>`}
+      <button class="chip" style="margin-top:8px" onclick="rockAskWeight()">Me peser</button>
+    </div>
+    <div class="card" style="flex:1;min-width:150px">
+      <h2 style="font-size:1rem">🏋️ Séances</h2>
+      <div style="font-size:1.5rem;font-weight:800">${seancesSem}/${p.profile.days}</div>
+      <div style="font-size:.8rem;color:var(--muted)">cette semaine · série de ${streak()} jours</div>
+      <button class="chip" style="margin-top:8px" onclick="nav('seance')">Démarrer</button>
+    </div>
+  </div>
+  <div class="card" style="border-left:4px solid var(--accent2)">
+    <div style="display:flex;align-items:center;gap:10px">${rockAva('width="44" height="44" style="flex:none"')}
+      <div style="font-size:.9rem"><b>Coach Rock :</b> ${tot.kcal===0?"rien de noté aujourd'hui, on commence par le "+(h<11?"petit-déjeuner":h<15?"déjeuner":h<18?"goûter":"dîner")+" !":kcalPct>110?"calories dépassées ("+kcalPct+"%) : ce soir, léger et riche en protéines !":protPct<50?"il manque des protéines ("+protPct+"%) : un skyr ou un shake, et on tient la ligne 💪":"journée sur les rails ("+kcalPct+"% des calories) : continue comme ça 🔥"}</div>
+    </div>
+  </div>
+  ${ghOk?`<div class="card" style="padding:12px"><div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
+    <span style="font-size:.82rem;color:var(--muted)">💾 Sauvegarde auto GitHub : ${ghLast===null?"jamais":ghLast===0?"aujourd'hui ✅":"il y a "+ghLast+" jour(s)"}</span>
+    <button class="chip" onclick="ghBackup(false)">Sauvegarder maintenant</button>
+  </div></div>`
+  :`<div class="card" style="padding:12px"><span style="font-size:.82rem;color:var(--muted)">💾 Protège tes données : configure la sauvegarde automatique GitHub dans Réglages.</span></div>`}`;
+}
+function goalLabel2(g){ return {masse:"prise de masse 💪",seche:"sèche 🔥",force:"force 🏋️",forme:"remise en forme ❤️",maintien:"maintien ⚖️",recomp:"recomposition 🔄"}[g]||g; }
 /* ================= navigation ================= */
 function nav(view){
-  if(view!=='quiz' && view!=='famille' && view!=='reglages' && !P()){ alert('Choisis ou crée d\'abord un membre, puis remplis le questionnaire.'); return; }
+  if(view!=='quiz' && view!=='famille' && view!=='reglages' && view!=='accueil' && !P()){ alert('Choisis ou crée d\'abord un membre, puis remplis le questionnaire.'); return; }
   try{ window.scrollTo({top:0,behavior:'smooth'}); }catch(e){}
-  ['quiz','prog','seance','diet','assiette','suivi','stock','famille','reglages'].forEach(v=>{
+  ['accueil','quiz','prog','seance','diet','assiette','suivi','stock','famille','reglages'].forEach(v=>{
     document.getElementById('view-'+v).classList.toggle('hidden', v!==view);
     document.querySelector(`.tab[data-tab="${v}"]`).classList.toggle('active', v===view);
   });
+  if(view==='accueil'){ renderAccueil(); }
   if(view==='prog'){ renderProgram(); renderJournal(); }
   if(view==='seance') renderSeance();
   if(view==='diet'){ renderDiet(); renderShopping(); }
@@ -520,7 +616,9 @@ function nav(view){
       :last>=7?'<p class="stock-low" style="font-size:.88rem">⚠️ Dernière sauvegarde il y a '+last+' jours : exporte un nouveau fichier !</p>'
       :'<p class="stock-ok" style="font-size:.88rem">✅ Dernière sauvegarde : il y a '+last+' jour(s). Prochaine suggérée sous '+(7-last)+' jour(s).</p>';
     document.getElementById('mistralKey').value=S.mistralKey||'';
-    document.getElementById('keyNote').innerHTML=S.mistralKey?'✅ Clé enregistrée. Mode IA actif.':''; }
+    document.getElementById('keyNote').innerHTML=S.mistralKey?'✅ Clé enregistrée. Mode IA actif.':'';
+    try{ document.getElementById('ghRepo').value=(S.gh&&S.gh.repo)||''; document.getElementById('ghToken').value=''; renderGhNote(); }catch(e){}
+  }
   if(rockInit) renderChips();
 }
 
@@ -773,10 +871,11 @@ function showTuto(name){
 }
 
 /* ================= versions ================= */
-const APP_VERSION="3.7";
+const APP_VERSION="3.8";
 
 if(typeof window!=="undefined"){ window.addEventListener("error",function(ev){ var b=document.getElementById("jsErr"); if(!b){ b=document.createElement("div"); b.id="jsErr"; b.style.cssText="position:fixed;bottom:70px;left:10px;right:10px;background:#e5484d;color:#fff;padding:10px;border-radius:12px;z-index:99999;font-size:.8rem"; document.body.appendChild(b);} b.textContent="Erreur JS: "+(ev&&ev.message?ev.message:"inconnue")+" — v"+APP_VERSION; }); }
 const VERSIONS=[
+ {v:"3.8",d:"27 déc. 2026",t:"Accueil, sauvegarde auto, fiabilité",x:["Nouvel écran d accueil : anneaux de progression calories et protéines, poids, séances de la semaine, verdict Coach Rock et actions rapides","Sauvegarde automatique des données dans ton repo GitHub (une fois par jour à l ouverture + bouton manuel)","Statut de sauvegarde visible sur l accueil et dans Réglages"]},
  {v:"3.7",d:"27 déc. 2026",t:"Design et fluidité",x:["Transition douce à l ouverture de chaque rubrique (fondu + glissement)","Retour tactile sur tous les boutons (effet pressé à l appui, comme une vraie app iOS)","Coach Rock vivant : son portrait respire en douceur, bulles et bannière animées","Défilement fluide, retour en haut automatique au changement d onglet, champs de saisie surlignés à la sélection","Respect du réglage système Réduire les animations"]},
  {v:"3.6",d:"27 déc. 2026",t:"Calories auto-réajustées",x:["Si la variation de poids contredit la phase (prise en sèche, perte en masse), Coach Rock réajuste automatiquement les calories de 200 à 250 kcal dans le bon sens","Il assume la faute avec humour : j avais mal calibré ton apport journalier...","Réajustement appliqué seulement si tes assiettes sont notées (au moins 4 jours sur 7) et si la pesée est significative","Défense du muscle : une sèche trop rapide remonte les calories, une prise trop rapide les réduit"]},
  {v:"3.5",d:"27 déc. 2026",t:"Analyse intelligente des variations de poids",x:["L heure de pesée est enregistrée : Coach Rock détecte les pesées non comparables (ex : 07h à jeun contre 14h après manger)","Une variation dans la fluctuation normale (repas, eau, sel, 1% du poids) est déclarée non significative","Recommandation automatique d une pesée de contrôle le lendemain matin à 07h à jeun, avec rappel de Coach Rock à l ouverture"]},
@@ -1660,6 +1759,39 @@ function renderFamily(){
 }
 
 /* ================= export / import ================= */
+/* ================= sauvegarde GitHub ================= */
+function b64u(s){ return btoa(unescape(encodeURIComponent(s))); }
+function saveGh(){
+  if(!S.gh) S.gh={};
+  S.gh.repo=document.getElementById("ghRepo").value.trim();
+  S.gh.token=document.getElementById("ghToken").value.trim()||S.gh.token;
+  save(); ghBackup(false); renderGhNote();
+}
+function renderGhNote(){
+  const n=document.getElementById("ghNote"); if(!n) return;
+  const ok=S.gh&&S.gh.repo&&S.gh.token;
+  const last=S.gh&&S.gh.last?daysBetween(S.gh.last,today()):null;
+  n.innerHTML=!ok?"Non configurée.":(S.gh.err?"⚠️ "+S.gh.err:last===null?"Configurée, pas encore exécutée.":"✅ Dernière sauvegarde : "+(last===0?"aujourd'hui":"il y a "+last+" jour(s)"));
+}
+async function ghBackup(silent){
+  if(!S.gh||!S.gh.repo||!S.gh.token){ if(!silent) alert("Renseigne le repo et le token GitHub dans Réglages 💾"); return; }
+  try{
+    const url="https://api.github.com/repos/"+S.gh.repo+"/contents/glotin-shape-backup.json";
+    let sha=null;
+    const r=await fetch(url,{headers:{"Authorization":"Bearer "+S.gh.token,"Accept":"application/vnd.github+json"}});
+    if(r.ok){ const j=await r.json(); sha=j.sha; }
+    else if(r.status!==404) throw new Error("GitHub (lecture) "+r.status);
+    const body={message:"Backup Glot'in Shape "+new Date().toLocaleString("fr-FR"),content:b64u(JSON.stringify(S))};
+    if(sha) body.sha=sha;
+    const r2=await fetch(url,{method:"PUT",headers:{"Authorization":"Bearer "+S.gh.token,"Accept":"application/vnd.github+json"},body:JSON.stringify(body)});
+    if(!r2.ok) throw new Error("GitHub (écriture) "+r2.status);
+    S.gh.last=today(); S.gh.err=null; save(); renderGhNote();
+    if(!silent) alert("Sauvegarde GitHub réussie ✅ Vos données sont à l abri.");
+  }catch(e){
+    S.gh.err=e.message; save(); renderGhNote();
+    if(!silent) alert("Échec de la sauvegarde : "+e.message+"\nVérifie repo, token (permission Contents) et connexion.");
+  }
+}
 function download(name,content,mime){
   const a=document.createElement('a');
   a.href=URL.createObjectURL(new Blob([content],{type:mime}));
@@ -1993,12 +2125,14 @@ applyLogo();
 renderChangelog();
 try{ renderProfileBilan(); }catch(e){}
 try{ phaseSwitchNotice(); }catch(e){}
+try{ if(S.gh&&S.gh.repo&&S.gh.token&&(!S.gh.last||daysBetween(S.gh.last,today())>=1)) ghBackup(true); }catch(e){}
 try{ rockAskWeight(); }catch(e){}
 try{ if(S.reWeighTomorrow&&S.reWeighMorning!==today()){ const hh=new Date().getHours(); if(hh>=6&&hh<11){ S.reWeighMorning=today(); save(); const r=prompt("🗿 Coach Rock : pesée de contrôle du matin ! Comme convenu, monte sur la balance À JEUN et donne-moi ton poids en kg :",""); if(r){ const v=parseFloat(String(r).replace(",",".")); if(isFinite(v)&&v>=30&&v<=300){ const p=P(); p.weights.push({date:today(),kg:Math.round(v*10)/10,waist:null,hh:new Date().getHours()}); p.profile.w=Math.round(v*10)/10; S.reWeighTomorrow=null; save(); try{ renderWeightChart(); renderWeightTable(); renderProfileBilan(); }catch(e){} alert("Pesée de contrôle enregistrée : "+v+" kg à jeun ✅ Celle-ci compte, elle est comparable à ta référence !"); } } } } }catch(e){}
 try{ document.getElementById('rockFabAva').innerHTML=rockAva('width="52" height="52"'); }catch(e){}
 try{ rockNag(); }catch(e){}
 try{ rockOnboard(); }catch(e){}
-if(S.current&&P()){ fillQuiz(); boost(); } else if(S.members.length===0){
+if(S.current&&P()){ fillQuiz(); boost(); }
+if(S.current&&P()&&P().profile){ nav('accueil'); } else if(S.members.length===0){
   // première visite : on crée Jérôme pour démarrer
   S.members.push({name:'Jérôme',profile:null,stock:[],weights:[],journal:[],phaseOverride:null});
   S.current='Jérôme'; save(); renderMembers();
