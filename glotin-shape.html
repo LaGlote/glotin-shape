@@ -384,6 +384,10 @@
     <div class="card">
       <h2>📜 Journal des versions</h2>
       <p style="font-size:.88rem;color:var(--muted);margin-bottom:10px">Version actuelle : <b id="appVersion"></b>. Voici l'évolution de l'appli :</p>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px">
+        <button class="btn ghost" style="margin-top:0" onclick="rockExplainApp('versions')">🗿 Coach m'explique les nouveautés</button>
+        <button class="btn ghost" style="margin-top:0" onclick="rockExplainApp('features')">🗿 Coach me guide dans l'appli</button>
+      </div>
       <div id="changelog" style="font-size:.86rem"></div>
     </div>
     <div class="card">
@@ -703,9 +707,10 @@ function showTuto(name){
 }
 
 /* ================= versions ================= */
-const APP_VERSION="2.1";
+const APP_VERSION="2.2";
 const VERSIONS=[
- {v:"2.1",d:"27 déc. 2026",t:"Suivi des versions",x:["Journal des versions consultable dans Réglages"]},
+ {v:"2.2",d:"27 déc. 2026",t:"Coach Rock guide",x:["Boutons Coach Rock dans le Journal des versions : explication des nouveautés et visite guidée de l'appli","Liste des fonctionnalités de l'appli dans Réglages","Coach Rock répond aux questions sur les versions et fonctionnalités"]},
+ {v:"2.1",d:"27 déc. 2026",t:"Suivi des versions",x:["Journal des versions consultable dans Réglages","Changement : Journal en tête des Réglages, encart logo retiré, onglet Compléments sur une seule ligne"]},
  {v:"2.0",d:"27 déc. 2026",t:"Esprit famille",x:["Badges (8 par membre) dans l'onglet Famille","Glotin du mois : le membre le plus actif 👑","Récap Famille Coach Rock, copiable pour WhatsApp","Historique des charges dans chaque fiche tuto","Minuteur de repos automatique + vibration iPhone","Icône iPhone alternative Coach Rock"]},
  {v:"1.4",d:"27 déc. 2026",t:"Réglages fins",x:["Suivi des macros sur la semaine","Photos de progression","Correction du blocage des boutons (fiche tuto)","Compatibilité iPhone améliorée (onglets, photos)"]},
  {v:"1.3",d:"26 déc. 2026",t:"Coach Rock arrive",x:["Coach Rock : portrait, panneau et réponses personnalisées","Mode IA (clé Mistral) : chat + analyse photo des assiettes"]},
@@ -713,11 +718,34 @@ const VERSIONS=[
  {v:"1.1",d:"26 déc. 2026",t:"Confort",x:["Thème sombre","Minuteur de repos avec bip","Installation iPhone (PWA), 8 onglets en grille"]},
  {v:"1.0",d:"26 déc. 2026",t:"Fondations",x:["Profils famille, programmes 6 jours Fit 4 Family","Journal de séances, nutrition, bilan quotidien","Sauvegarde locale, export JSON"]}
 ];
+const FEATURES=[
+ {t:"📋 Profil (questionnaire)",x:["Identité, objectif (masse/sèche/recomposition), niveau, matériel, disponibilités","Calcul automatique des calories et macros (Mifflin-St Jeor)","Programme sur mesure en 6 jours, ajustable"]},
+ {t:"⏱️ Séance",x:["Séance du jour avec ▶️ démarrage, cases à cocher par exercice","Fiches tutos : positions, risques, vidéos YouTube","Minuteur de repos automatique avec bip et vibration","Détection automatique des records (PR) et estimation du 1RM"]},
+ {t:"🥗 Nutrition",x:["Macros cibles adaptées à la phase masse/sèche","Journal des assiettes repas par repas","Bilan quotidien : fringales, cheat, hydratation"]},
+ {t:"🍽️ Assiettes",x:["Modèle rapide avec base d'aliments et macros intégrées","Analyse photo de l'assiette par IA (clé Mistral)","Photos et suivi des assiettes journalisées"]},
+ {t:"📊 Suivi",x:["Relevés de poids et tendance","Macros de la semaine","Photos de progression","Palmarès des records personnels"]},
+ {t:"💊 Compléments",x:["Stock : marque, péremption, lien de réachat","Alerte produits à surveiller"]},
+ {t:"👨‍👩‍👧‍👦 Famille",x:["Un profil par membre, chacun son suivi","Badges (8) et compteur par membre","Glotin du mois 👑","Récap Famille générée par Coach Rock, copiable pour WhatsApp"]},
+ {t:"⚙️ Réglages",x:["Sauvegarde et restauration complètes (JSON), export CSV des poids","Mode IA (clé API Mistral personnelle, stockée localement)","Thème sombre/clair","Journal des versions"]},
+ {t:"🗿 Coach Rock (bouton flottant)",x:["Chat motivation, conseils nutrition et entraînement","Réponses contextuelles selon l'onglet","Mode IA en langage naturel si clé configurée"]}
+];
 function renderChangelog(){
   const el=document.getElementById("appVersion");
   if(el) el.textContent="v"+APP_VERSION;
   const box=document.getElementById("changelog");
-  if(box) box.innerHTML=VERSIONS.map(x=>`<div style="margin-bottom:12px"><b>v${x.v}</b> <span style="color:var(--muted)">· ${x.d} · ${x.t}</span><ul style="margin:4px 0 0 18px">${x.x.map(i=>"<li>"+i+"</li>").join("")}</ul></div>`).join("");
+  if(!box) return;
+  const cur=VERSIONS[0];
+  let html=`<div class="banner" style="margin-bottom:14px"><b>🆕 Nouveautés de la mise à jour (v${cur.v})</b><ul style="margin:6px 0 0 18px">${cur.x.map(i=>"<li>"+i+"</li>").join("")}</ul></div>`;
+  html+=`<h3 style="margin-bottom:6px">📜 Historique</h3>`;
+  html+=VERSIONS.slice(1).map(x=>`<div style="margin-bottom:12px"><b>v${x.v}</b> <span style="color:var(--muted)">· ${x.d} · ${x.t}</span><ul style="margin:4px 0 0 18px">${x.x.map(i=>"<li>"+i+"</li>").join("")}</ul></div>`).join("");
+  html+=`<h3 style="margin:16px 0 6px">🧭 Toutes les fonctionnalités</h3>`;
+  html+=FEATURES.map(f=>`<div style="margin-bottom:12px"><b>${f.t}</b><ul style="margin:4px 0 0 18px">${f.x.map(i=>"<li>"+i+"</li>").join("")}</ul></div>`).join("");
+  box.innerHTML=html;
+}
+function rockExplainApp(topic){
+  const p=document.getElementById("rockPanel");
+  if(p.classList.contains("hidden")) toggleRock();
+  setTimeout(()=>{ if(topic==="features") rockReply(null,"features"); else rockReply(null,"versions"); },350);
 }
 /* ================= journal de séances ================= */
 function renderPRs(){
@@ -1557,7 +1585,10 @@ function renderChips(){
     +`<div class="chip" onclick="rockSay('Motivation !',true);rockReply('motivation')">🔥 Motivation</div>`;
 }
 const ROCK_KB=[
-  {re:/objectif|choisir|objectifs/i, a:()=>"Ça dépend de ton miroir, champion : si tu veux du muscle et que tu es maigre ou sec, vise 💪 prise de masse. Si tu as du gras à perdre, vise 🔥 sèche. En cas de doute, commence par une recomposition : mange à l'entretien et entraîne-toi 3 fois par semaine."},
+  {re:/version|nouveaut[ée]|changelog|mise [àa] jour|historique des versions/i, a:()=>{ const cur=VERSIONS[0];
+    return `On est en <b>v${cur.v}</b> (${cur.d}) — thème « ${cur.t} » :<br>${cur.x.map(i=>"• "+i).join("<br>")}<br><br>Ouvre Réglages → Journal des versions pour tout l'historique et la liste des fonctionnalités. Tu veux que je détaille une nouveauté en particulier ?`;}},
+  {re:/fonctionnalit|que fais|comment marche|à quoi sert|visite guid|explique l appli|explique l'appli/i, a:()=>{
+    return `Voici à quoi sert chaque onglet :<br>${FEATURES.map(f=>"<b>"+f.t+"</b> — "+f.x[0]).join("<br>")}<br><br>Dis-moi ce que tu veux maîtriser et je t'accompagne pas à pas !`;}},  {re:/objectif|choisir|objectifs/i, a:()=>"Ça dépend de ton miroir, champion : si tu veux du muscle et que tu es maigre ou sec, vise 💪 prise de masse. Si tu as du gras à perdre, vise 🔥 sèche. En cas de doute, commence par une recomposition : mange à l'entretien et entraîne-toi 3 fois par semaine."},
   {re:/fr[ée]quence|combien de fois|dispon/i, a:()=>"Minimum vital : 2 séances full-body par semaine. L'idéal pour progresser : 3-4 séances. Au-delà de 5, attention à la récupération : le muscle se construit au repos, pas à la salle !"},
   {re:/remplir|questionnaire/i, a:()=>"Remplis tout : âge, poids, taille, objectif, niveau, matériel et dispo. Grâce à ça, l'appli calcule tes calories (formule Mifflin-St Jeor) et construit un programme sur mesure. Aucun champ n'est là pour décorer !"},
   {re:/progress|charge|surcharge/i, a:()=>"La surcharge progressive, c'est LA règle : chaque semaine, ajoute une répétition ou 2,5 kg sur un mouvement. Note tout dans le journal de séances (onglet Programme) : ce qui n'est pas mesuré ne progresse pas."},
@@ -1607,6 +1638,15 @@ const ROCK_KB=[
   {re:/motivation|motiv|courage|envie de rien/i, a:()=>"Écoute-moi bien. Je me suis construit à force de répétitions quand personne ne croyait en moi. Toi aussi tu as ça en toi. Une séance, un repas équilibré, un relevé. AUJOURD'HUI. Pas demain. Maintenant montre-moi de quoi les Glotin sont capables ! 💪🔥"},
 ];
 async function rockReply(override){
+  if(override==="versions"){
+    const cur=VERSIONS[0];
+    rockSay(`🆕 <b>Version v${cur.v} — ${cur.t}</b> :<br>${cur.x.map(i=>"• "+i).join("<br>")}<br><br>Tu veux le détail d'une nouveauté ou des versions précédentes ? Demande, je te raconte tout !`);
+    return;
+  }
+  if(override==="features"){
+    rockSay(`🧭 Visite guidée express de l'appli, par onglet :<br>${FEATURES.map(f=>"<b>"+f.t.split(" ")[0]+"</b> "+f.t.replace(/^[^ ]+ /,"")).join(" · ")}<br><br>Le réflexe du débutant : <b>📋 Profil</b> pour ton programme sur mesure, <b>⏱️ Séance</b> pour t'entraîner avec le minuteur, <b>🍽️ Assiettes</b> pour ta nutrition, <b>📊 Suivi</b> pour voir tes progrès. Dis-moi ce qui t'intéresse et je te guide pas à pas !`);
+    return;
+  }
   const t=override||rockInput.value.trim();
   if(!t) return;
   if(S.mistralKey){
