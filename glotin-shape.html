@@ -602,7 +602,8 @@ function nav(view){
   try{ window.scrollTo({top:0,behavior:'smooth'}); }catch(e){}
   ['accueil','quiz','prog','seance','diet','assiette','suivi','stock','famille','reglages'].forEach(v=>{
     document.getElementById('view-'+v).classList.toggle('hidden', v!==view);
-    document.querySelector(`.tab[data-tab="${v}"]`).classList.toggle('active', v===view);
+    const tb=document.querySelector(`.tab[data-tab="${v}"]`)||document.querySelector(`.icon-btn[onclick="nav('${v}')"]`);
+    if(tb) tb.classList.toggle('active', v===view);
   });
   if(view==='accueil'){ renderAccueil(); }
   if(view==='prog'){ renderProgram(); renderJournal(); }
@@ -873,11 +874,12 @@ function showTuto(name){
 }
 
 /* ================= versions ================= */
-const APP_VERSION="4.0";
+const APP_VERSION="4.1";
 
 if(typeof window!=="undefined"){ window.addEventListener("error",function(ev){ var b=document.getElementById("jsErr"); if(!b){ b=document.createElement("div"); b.id="jsErr"; b.style.cssText="position:fixed;bottom:70px;left:10px;right:10px;background:#e5484d;color:#fff;padding:10px;border-radius:12px;z-index:99999;font-size:.8rem"; document.body.appendChild(b);} b.textContent="Erreur JS: "+(ev&&ev.message?ev.message:"inconnue")+" — v"+APP_VERSION; }); }
 const VERSIONS=[
-   {v:"4.0",d:"27 déc. 2026",t:"En-tête optimisé",x:["Profil et roue crantée Réglages alignés sur une seule et même ligne dans le bandeau du haut"]},
+    {v:"4.1",d:"27 déc. 2026",t:"Correction du crash Réglages",x:["Correction : ouvrir les Réglages via la roue crantée provoquait un bandeau rouge (l app cherchait un onglet qui n existe plus dans la barre)","La navigation accepte désormais les boutons icônes en plus des onglets"]},
+{v:"4.0",d:"27 déc. 2026",t:"En-tête optimisé",x:["Profil et roue crantée Réglages alignés sur une seule et même ligne dans le bandeau du haut"]},
 {v:"3.9",d:"27 déc. 2026",t:"Réglages à portée de pouce",x:["Réglages déplacé en haut, à côté de Profil : simple roue crantée ⚙️ dans le bandeau du haut","Barre d onglets allégée : plus de bouton Réglages en bas, plus de lisibilité"]},
 {v:"3.8",d:"27 déc. 2026",t:"Accueil, sauvegarde auto, fiabilité",x:["Nouvel écran d accueil : anneaux de progression calories et protéines, poids, séances de la semaine, verdict Coach Rock et actions rapides","Sauvegarde automatique des données dans ton repo GitHub (une fois par jour à l ouverture + bouton manuel)","Statut de sauvegarde visible sur l accueil et dans Réglages"]},
  {v:"3.7",d:"27 déc. 2026",t:"Design et fluidité",x:["Transition douce à l ouverture de chaque rubrique (fondu + glissement)","Retour tactile sur tous les boutons (effet pressé à l appui, comme une vraie app iOS)","Coach Rock vivant : son portrait respire en douceur, bulles et bannière animées","Défilement fluide, retour en haut automatique au changement d onglet, champs de saisie surlignés à la sélection","Respect du réglage système Réduire les animations"]},
