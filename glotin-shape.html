@@ -303,7 +303,8 @@
   <div id="view-assiette" class="hidden">
     <div class="banner" id="boostBanner"></div>
     <div class="card">
-      <h2>🍽️ Journal alimentaire du <span id="alimDateLabel"></span></h2>
+      <h2>🍽️ Mes assiettes</h2>
+      <div class="banner" id="todayBanner" style="margin-bottom:10px"></div>
       <div class="row">
         <div><label>Date</label><input id="alimDate" type="date" onchange="renderAssiette()"/></div>
         <div><label>Modèle rapide</label><select id="quickAdd" onchange="quickMeal()"><option value="">— choisir un aliment rapide —</option></select></div>
@@ -706,8 +707,9 @@ function showTuto(name){
 }
 
 /* ================= versions ================= */
-const APP_VERSION="2.2";
+const APP_VERSION="2.3";
 const VERSIONS=[
+ {v:"2.3",d:"27 déc. 2026",t:"Assiettes refondues",x:["Date du jour affichée en premier dans Assiettes","Liste des repas : petit-déjeuner, déjeuner, goûter, dîner, collation","Saisie manuelle OU photo, apports calculés automatiquement dans tous les cas","Analyse IA automatique dès la photo (aliments, macros, vitamines)","Suivi des vitamines 🌿 par repas et sur la journée"]},
  {v:"2.2",d:"27 déc. 2026",t:"Coach Rock guide",x:["Boutons Coach Rock (avec son portrait) dans le Journal des versions : explication des nouveautés et visite guidée de l'appli","Liste des fonctionnalités de l'appli dans Réglages","Coach Rock répond aux questions sur les versions et fonctionnalités"]},
  {v:"2.1",d:"27 déc. 2026",t:"Suivi des versions",x:["Journal des versions consultable dans Réglages","Changement : Journal en tête des Réglages, encart logo retiré, onglet Compléments sur une seule ligne"]},
  {v:"2.0",d:"27 déc. 2026",t:"Esprit famille",x:["Badges (8 par membre) dans l'onglet Famille","Glotin du mois : le membre le plus actif 👑","Récap Famille Coach Rock, copiable pour WhatsApp","Historique des charges dans chaque fiche tuto","Minuteur de repos automatique + vibration iPhone","Icône iPhone alternative Coach Rock"]},
@@ -1000,7 +1002,7 @@ const FOOD_DB={
   'Légumes verts (150g)':[4,10,0.5],'Huile d\'olive (10g)':[0,0,10],'Pommes de terre (150g)':[3,26,0.2],
   'Yaourt nature (1)':[4,5,3.7],'Comté (30g)':[10,0,10],'Poisson blanc (150g)':[30,0,2],'Crevettes (100g)':[21,0,1]
 };
-const MEALS=[['petit','🍳 Petit-déjeuner'],['dejeuner','🥗 Déjeuner'],['gouter','🥜 Goûter'],['diner','🍽️ Dîner']];
+const MEALS=[['petit','🍳 Petit-déjeuner'],['dejeuner','🥗 Déjeuner'],['gouter','🥜 Goûter'],['diner','🍽️ Dîner'],['collation','🌙 Collation']];
 function foodLog(){
   const p=P(); if(!p.foodLog) p.foodLog={};
   const d=alimDate.value||today();
@@ -1084,49 +1086,67 @@ function renderBilan(tg,tot){
       </div>
     </div>`;
 }
+function fmtLong(ds){ const d=new Date(ds+'T12:00:00');
+  const wd=['dimanche','lundi','mardi','mercredi','jeudi','vendredi','samedi'][d.getDay()];
+  const mo=['janvier','février','mars','avril','mai','juin','juillet','août','septembre','octobre','novembre','décembre'][d.getMonth()];
+  return wd+' '+d.getDate()+' '+mo+' '+d.getFullYear(); }
+function vitOf(name){ const t=normTxt(name);
+  if(/(legume|salade|crudite|tomate|carotte|brocoli|epinar|courgette|chou|poireau|fruit|pomme|banane|orange|fraise|kiwi|baie|poire|raisin|mandarine|melon|pasteque|ananas|mangue|soupe|jus)/.test(t)) return 3;
+  if(/(lentil|pois chiche|haricot|avoine|complet|patate douce|tofu|saumon|sardine|maquereau|oeuf|oeuf)/.test(t)) return 2;
+  if(/(whey|huile|eau|sucre|confiture|nutella)/.test(t)) return 0;
+  return 1; }
+function vitOfE(e){ return e.v!==undefined?e.v:vitOf(e.name); }
 function renderAssiette(){
   const p=P(); if(!p||!p.profile) return;
   if(!alimDate.value) alimDate.value=today();
-  document.getElementById('alimDateLabel').textContent=fmt(alimDate.value);
+  const isToday=alimDate.value===today();
+  document.getElementById('todayBanner').innerHTML=isToday
+    ? `<b>📅 Aujourd'hui — ${fmtLong(alimDate.value)}</b><br>Pour chaque repas : saisis ton plat ✍️ ou prends-le en photo 📷, les apports (protéines, glucides, lipides, vitamines, calories) se calculent automatiquement.`
+    : `<b>📅 ${fmtLong(alimDate.value)}</b><br><button class="chip" style="margin-top:6px" onclick="alimDate.value=today();renderAssiette()">↩️ Revenir à aujourd'hui</button>`;
   // modèle rapide
   quickAdd.innerHTML='<option value="">— choisir un aliment rapide —</option>'+
     Object.keys(FOOD_DB).map(k=>`<option>${k}</option>`).join('');
   // cibles + progression
   const tg=targetsFor(), tot=dayTotals();
+  const log0=foodLog();
+  let vit=0; MEALS.forEach(([k])=>(log0[k]||[]).forEach(e=>vit+=vitOfE(e)));
   const pct=(a,b)=>Math.min(100,Math.round(a/b*100));
   document.getElementById('targets').innerHTML=`<div class="macros">
     <div class="macro"><div class="v">${tot.kcal}/${tg.kcal}</div><div class="l">kcal ${pct(tot.kcal,tg.kcal)}%</div></div>
     <div class="macro"><div class="v">${Math.round(tot.p)}/${tg.prot} g</div><div class="l">Protéines ${pct(tot.p,tg.prot)}%</div></div>
     <div class="macro"><div class="v">${Math.round(tot.g)}/${tg.carbs} g</div><div class="l">Glucides ${pct(tot.g,tg.carbs)}%</div></div>
     <div class="macro"><div class="v">${Math.round(tot.l)}/${tg.fat} g</div><div class="l">Lipides ${pct(tot.l,tg.fat)}%</div></div>
+    <div class="macro"><div class="v">${vit}/10</div><div class="l">Vitamines 🌿 ${Math.min(100,Math.round(vit/10*100))}%</div></div>
   </div>`;
   renderBilan(tg,tot);
   const log=foodLog();
   document.getElementById('mealsLog').innerHTML=MEALS.map(([key,label])=>{
     const entries=log[key]||[];
-    const rows=entries.map((e,i)=>`<tr><td>${e.sub?`<i style="color:var(--accent2);font-style:normal;font-size:.72rem;margin-right:4px">${e.sub} ·</i> `:''}${e.name}</td><td>${e.p} g</td><td>${e.g} g</td><td>${e.l} g</td><td>${entryKcal(e)} kcal</td>
+    const mvit=entries.reduce((s,e)=>s+vitOfE(e),0);
+    const rows=entries.map((e,i)=>`<tr><td>${e.sub?`<i style="color:var(--accent2);font-style:normal;font-size:.72rem;margin-right:4px">${e.sub} ·</i> `:''}${e.name}</td><td>${e.p} g</td><td>${e.g} g</td><td>${e.l} g</td><td>${vitOfE(e)} 🌿</td><td>${entryKcal(e)} kcal</td>
       <td><button class="chip" style="padding:3px 10px" onclick="delFood('${key}',${i})">🗑</button></td></tr>`).join('');
-    const photo=log[key+'_photo']?`<img src="${log[key+'_photo']}" alt="assiette" style="max-width:200px;border-radius:10px;margin-top:8px"/>`+
-      (log[key+'_photo']?`<button class="chip" style="margin-top:8px" onclick="aiAnalyze('${key}')">🤖 Analyser la photo avec l'IA</button>`:''):'';
-    return `<div class="card"><h2>${label} — ${entries.reduce((s,e)=>s+entryKcal(e),0)} kcal</h2>
-      <table><thead><tr><th>Plat / aliment</th><th>Prot.</th><th>Glu.</th><th>Lip.</th><th>kcal</th><th></th></tr></thead>
-      <tbody>${rows||'<tr><td colspan="6" style="color:var(--muted)">Rien d\'enregistré. Photographie ton assiette ou ajoute un aliment.</td></tr>'}</tbody></table>
-      ${photo}
-      <div class="row" style="margin-top:12px">
-        <div><label>Plat (saisie manuelle)</label><input id="f${key}" placeholder="Ex : poulet riz courgettes"/></div>
+    const photo=log[key+'_photo']?`<img src="${log[key+'_photo']}" alt="assiette" style="max-width:220px;border-radius:12px;margin-top:10px;border:1px solid var(--line)"/>`:''; 
+    return `<div class="card"><h2>${label} — ${entries.reduce((s,e)=>s+entryKcal(e),0)} kcal · ${mvit} 🌿</h2>
+      <div class="row" style="margin-top:6px;align-items:end">
+        <div><label>📷 Prendre mon plat en photo (analyse IA auto)</label>
+          <button class="btn ghost" style="margin-top:0" onclick="document.getElementById('photoInp_${key}').click()">${log[key+'_photo']?'📷 Nouvelle photo':'📷 Photographier mon assiette'}</button>
+          <input id="photoInp_${key}" type="file" accept="image/*" style="display:none" onchange="photoMeal('${key}',this)"/></div>
+        <div><label>✍️ Ou décrire mon plat à la main</label><input id="f${key}" placeholder="Ex : poulet riz courgettes" onchange="autoEstimate('${key}')"/></div>
         ${(key==='dejeuner'||key==='diner')?'<div><label>Type</label><select id="sub'+key+'"><option value="Plat">Plat</option><option value="Entrée">Entrée</option><option value="Dessert">Dessert</option></select></div>':''}
-        <div class="row3" style="grid-template-columns:1fr 1fr 1fr">
-          <div><label>P (g)</label><input id="fp${key}" type="number" inputmode="decimal" placeholder="35"/></div>
-          <div><label>G (g)</label><input id="fg${key}" type="number" inputmode="decimal" placeholder="60"/></div>
-          <div><label>L (g)</label><input id="fl${key}" type="number" inputmode="decimal" placeholder="12"/></div>
-        </div>
+      </div>
+      ${photo}
+      <table><thead><tr><th>Plat / aliment</th><th>Prot.</th><th>Glu.</th><th>Lip.</th><th>Vit.</th><th>kcal</th><th></th></tr></thead>
+      <tbody>${rows||'<tr><td colspan="7" style="color:var(--muted)">Rien d\'enregistré pour ce repas. Photographie ton assiette 📷 ou décris ton plat ✍️ : tout se calcule automatiquement.</td></tr>'}</tbody></table>
+      <div class="row3" style="grid-template-columns:1fr 1fr 1fr;margin-top:8px">
+        <div><label>P (g)</label><input id="fp${key}" type="number" inputmode="decimal" placeholder="35"/></div>
+        <div><label>G (g)</label><input id="fg${key}" type="number" inputmode="decimal" placeholder="60"/></div>
+        <div><label>L (g)</label><input id="fl${key}" type="number" inputmode="decimal" placeholder="12"/></div>
       </div>
       <div class="row" style="margin-top:8px">
         <div><label>🔄 Un plat déjà mangé ?</label><select id="dishRecall${key}" onchange="recallDish('${key}',this)"><option value="">— rappeler un plat enregistré —</option>${dishOptions()}</select></div>
-        <div><label>📷 Photographier mon assiette</label><input type="file" accept="image/*" onchange="photoMeal('${key}',this)"/></div>
         <div style="align-self:end;display:flex;gap:6px"><button class="chip sel" style="padding:8px 12px" onclick="autoEstimate('${key}')">🧮 Estimer</button><button class="btn ghost" style="margin-top:0;width:auto" onclick="addFood('${key}')">➕ Ajouter</button></div>
       </div>
-      <div class="note">Astuce : décris simplement ton plat (« poulet riz courgettes ») et clique 🧮 Estimer : les macros sont calculées automatiquement à partir de la base d'aliments. Ajuste ensuite librement.</div>
+      <div class="note">Décris simplement ton plat (« poulet riz courgettes ») et clique 🧮 Estimer ou ➕ Ajouter : protéines, glucides, lipides et score vitamines 🌿 sont calculés automatiquement à partir de la base. Avec ta clé Mistral, la photo est analysée seule par l'IA.</div>
     </div>`;
   }).join('');
   save();
@@ -1138,7 +1158,7 @@ function quickMeal(){
   const h=new Date().getHours();
   const slot=h<10?'petit':h<14?'dejeuner':h<17?'gouter':'diner';
   const log=foodLog(); if(!log[slot]) log[slot]=[];
-  log[slot].push({name:key,p,g,l}); save(); renderAssiette(); quickAdd.value='';
+  log[slot].push({name:key,p,g,l,v:vitOf(key)}); save(); renderAssiette(); quickAdd.value='';
 }
 function normTxt(s){ return s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,''); }
 function estimateMacros(text){
@@ -1178,7 +1198,7 @@ function recallDish(key,sel){
   const x=JSON.parse(decodeURIComponent(sel.value));
   const log=foodLog(); if(!log[key]) log[key]=[];
   const subEl=document.getElementById('sub'+key);
-  log[key].push({name:x.name,p:x.p,g:x.g,l:x.l,sub:subEl?subEl.value:null});
+  log[key].push({name:x.name,p:x.p,g:x.g,l:x.l,v:vitOf(x.name),sub:subEl?subEl.value:null});
   S.dishes[normTxt(x.name).slice(0,50)].n++;
   save(); renderAssiette(); sel.value='';
   boost('bravo');
@@ -1198,7 +1218,7 @@ function addFood(key){
   const subEl=document.getElementById('sub'+key);
   const sub=subEl?subEl.value:null;
   const log=foodLog(); if(!log[key]) log[key]=[];
-  log[key].push({name,p,g,l,sub});
+  log[key].push({name,p,g,l,v:vitOf(name),sub});
   if(p>0||g>0||l>0){ // memoire des plats
     if(!S.dishes) S.dishes={};
     const k=normTxt(name).slice(0,50);
@@ -1224,6 +1244,8 @@ function photoMeal(key,input){
         alert('Stockage du navigateur plein : photo trop grande ou trop d\'historique. Exporte tes données (Réglages), supprime d\'anciennes assiettes, puis réessaie.');
       }
       save(); renderAssiette();
+      if(S.mistralKey){ aiAnalyze(key); }
+      else{ alert('Photo enregistrée ! Pour l\'analyse IA automatique (aliments + apports), ajoute ta clé Mistral dans Réglages. Sinon, décris le plat et clique 🧮 Estimer.'); }
     };
     img.src=r.result;
   };
@@ -1517,12 +1539,12 @@ async function aiAnalyze(mealKey){
   log[mealKey].push({name:'Analyse IA en cours...',p:0,g:0,l:0});
   save(); renderAssiette();
   try{
-    const ans=await rockAI("Tu es un nutritionniste sportif. Analyse cette photo d assiette avec soin: identifie CHAQUE aliment visible (y compris sauces et huiles), estime sa quantité en grammes à partir des proportions de l assiette, puis estime ses macros. Réponds STRICTEMENT en JSON valide, sans texte autour: {\"aliments\":[{\"nom\":\"...\",\"quantite_g\":0,\"proteines_g\":0,\"glucides_g\":0,\"lipides_g\":0}]}",photo);
+    const ans=await rockAI("Tu es un nutritionniste sportif. Analyse cette photo d assiette avec soin: identifie CHAQUE aliment visible (y compris sauces et huiles), estime sa quantité en grammes à partir des proportions de l assiette, puis estime ses macros et sa richesse en vitamines (0=aucune, 1=faible, 2=moyenne, 3=riche). Réponds STRICTEMENT en JSON valide, sans texte autour: {\"aliments\":[{\"nom\":\"...\",\"quantite_g\":0,\"proteines_g\":0,\"glucides_g\":0,\"lipides_g\":0,\"vitamines\":0}]}",photo);
     const m=ans.match(/\{[\s\S]*\}/);
     if(!m) throw new Error('réponse non JSON');
     const j=JSON.parse(m[0]);
     log[mealKey].pop();
-    (j.aliments||[]).forEach(a=>log[mealKey].push({name:(a.nom||'Ingrédient')+' ('+(a.quantite_g||'?')+'g)',p:a.proteines_g||0,g:a.glucides_g||0,l:a.lipides_g||0}));
+    (j.aliments||[]).forEach(a=>log[mealKey].push({name:(a.nom||'Ingrédient')+' ('+(a.quantite_g||'?')+'g)',p:a.proteines_g||0,g:a.glucides_g||0,l:a.lipides_g||0,v:Math.max(0,Math.min(3,+a.vitamines||0))}));
     if(!log[mealKey].length) throw new Error('rien reconnu');
     save(); renderAssiette();
     boost('bravo');
