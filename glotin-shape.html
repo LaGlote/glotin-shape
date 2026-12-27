@@ -878,7 +878,7 @@ function showTuto(name){
 }
 
 /* ================= versions ================= */
-const APP_VERSION="4.4";
+const APP_VERSION="4.5";
 
 function _jsErrLog(txt){ try{ S.jsErrLog=(S.jsErrLog||[]).slice(-9); S.jsErrLog.push(txt); save(); }catch(e){} }
 function _jsErrShow(msg){ var b=document.getElementById("jsErr"); if(!b){ b=document.createElement("div"); b.id="jsErr"; b.style.cssText="position:fixed;bottom:70px;left:10px;right:10px;background:#e5484d;color:#fff;padding:10px;border-radius:12px;z-index:99999;font-size:.8rem"; document.body.appendChild(b);} b.textContent="Erreur JS: "+msg+" — v"+APP_VERSION; }
@@ -896,7 +896,8 @@ if(typeof window!=="undefined"){
   });
 }
 const VERSIONS=[
-       {v:"4.4",d:"27 déc. 2026",t:"Diagnostics des erreurs",x:["Capture enrichie des erreurs JS : fichier, ligne et pile d appel affichés au lieu du vague Script error de Safari","Détection des promesses rejetées non gérées (cause fréquente des erreurs invisibles)","Nouvelle carte Diagnostics dans Réglages : historique des 5 dernières erreurs enregistrées"]},
+        {v:"4.5",d:"27 déc. 2026",t:"Le vrai coupable du 409 démasqué",x:["Correction : GitHub refusait la sauvegarde car elle contenait des secrets (clé Mistral, token). Les secrets sont désormais automatiquement exclus du fichier de sauvegarde","Les clés restent protégées dans ton iPhone : elles ne quittent jamais l appareil","La sauvegarde contient tout le reste : profils, séances, assiettes, pesées, préférences"]},
+{v:"4.4",d:"27 déc. 2026",t:"Diagnostics des erreurs",x:["Capture enrichie des erreurs JS : fichier, ligne et pile d appel affichés au lieu du vague Script error de Safari","Détection des promesses rejetées non gérées (cause fréquente des erreurs invisibles)","Nouvelle carte Diagnostics dans Réglages : historique des 5 dernières erreurs enregistrées"]},
 {v:"4.3",d:"27 déc. 2026",t:"Sauvegarde GitHub robuste",x:["Le message d échec affiche maintenant l explication exacte renvoyée par GitHub (plus de simple code 409)","Nouvelle tentative automatique en cas de conflit de fichier","Le nom du repo est nettoyé automatiquement (espaces, URL complète acceptée)"]},
 {v:"4.2",d:"27 déc. 2026",t:"Réglages enfin stable",x:["Correction : le bandeau rouge restant à l ouverture des Réglages (l app remplissait un encart de logos retiré autrefois)","Balayage complet : chaque élément utilisé existe, test automatisé anti-régression"]},
 {v:"4.1",d:"27 déc. 2026",t:"Correction du crash Réglages",x:["Correction : ouvrir les Réglages via la roue crantée provoquait un bandeau rouge (l app cherchait un onglet qui n existe plus dans la barre)","La navigation accepte désormais les boutons icônes en plus des onglets"]},
@@ -1814,7 +1815,10 @@ async function ghBackup(silent){
     if(r.ok){ const j=await r.json(); sha=j.sha; }
     else if(r.status!==404) throw new Error("GitHub (lecture) "+r.status);
     const put=async(shaArg)=>{
-      const body={message:"Backup Glot'in Shape "+new Date().toLocaleString("fr-FR"),content:b64u(JSON.stringify(S))};
+      const BK=JSON.parse(JSON.stringify(S));
+      if(BK.gh) BK.gh=Object.assign({},BK.gh,{token:""});
+      BK.mistralKey=""; if(BK.key) BK.key=""; if(BK.apiKey) BK.apiKey="";
+      const body={message:"Backup Glot'in Shape "+new Date().toLocaleString("fr-FR"),content:b64u(JSON.stringify(BK))};
       if(shaArg) body.sha=shaArg;
       const r2=await fetch(url,{method:"PUT",headers:{"Authorization":"Bearer "+S.gh.token,"Accept":"application/vnd.github+json"},body:JSON.stringify(body)});
       if(r2.ok) return null;
