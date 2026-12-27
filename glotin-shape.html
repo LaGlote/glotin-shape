@@ -179,7 +179,19 @@
         <div class="chip" data-v="seche">🔥 Sèche / perte de gras</div>
         <div class="chip" data-v="force">🏋️ Force</div>
         <div class="chip" data-v="forme">❤️ Remise en forme</div>
+        <div class="chip" data-v="maintien">⚖️ Maintien / stabilisation</div>
+        <div class="chip" data-v="recomp">🔄 Recomposition corporelle</div>
       </div>
+    </div>
+    <div class="card">
+      <h2>Silhouette naturelle</h2>
+      <div class="chips" id="qSil">
+        <div class="chip" data-v="longiligne">🦒 Longiligne (fin, élancé)</div>
+        <div class="chip" data-v="normal">👤 Moyenne / standard</div>
+        <div class="chip" data-v="athletique">🏟️ Athlétique (musclé, large)</div>
+        <div class="chip" data-v="rondelet">🧸 Rondelet (rond, mou)</div>
+      </div>
+      <div class="note">Affine le calcul de la masse grasse et nuance l interprétation de l IMC (un profil musclé pèse plus lourd sans excès de gras).</div>
     </div>
     <div class="card">
       <h2>Niveau & matériel</h2>
@@ -220,6 +232,7 @@
       <div class="note">Le jour venu, l'appli basculera seule entre prise de masse et sèche et adaptera programme, calories et repas.</div>
     </div>
     <button class="btn" onclick="saveProfile()">Enregistrer mon profil ⚡</button>
+    <div id="profileBilan"></div>
   </div>
 
   <!-- ===== PROGRAMME ===== -->
@@ -303,12 +316,12 @@
   <div id="view-assiette" class="hidden">
     <div class="banner" id="boostBanner" style="display:flex;align-items:center;gap:10px;margin-bottom:12px"></div>
     <div class="card">
-      <h2>🍽️ Mes assiettes</h2>
+      <h2>🍽️ Mes assiettes <span style="float:right;font-size:.72rem;color:var(--muted)" id="assVer"></span></h2>
       <div class="banner" id="todayBanner" style="margin-bottom:10px"></div>
       <div class="row">
         <div><label>Date</label><input id="alimDate" type="date" onchange="renderAssiette()"/></div>
-        <div><label>Modèle rapide</label><select id="quickAdd" onchange="quickMeal()"><option value="">— choisir un aliment rapide —</option></select></div>
       </div>
+      <div id="rockSuggestBox"></div>
       <div id="targets"></div>
       <div id="bilanBox"></div>
     </div>
@@ -509,20 +522,57 @@ function saveProfile(){
   const goal=chipVal('qGoal'), level=chipVal('qLevel'), days=chipVal('qDays'), dietMode=chipVal('qDiet');
   if(!goal||!level||!days||!dietMode||!w||!h||!age) return alert('Remplis tous les champs du questionnaire 🙂');
   const bmr=Math.round(10*w+6.25*h-5*age+(qSex.value==='h'?5:-161));
-  p.profile={age,w,h,sex:qSex.value,goal,level,days:+days,dietMode,gear:chipsVals('qGear'),bmr};
+  p.profile={age,w,h,sex:qSex.value,goal,level,days:+days,dietMode,gear:chipsVals('qGear'),bmr,sil:chipVal('qSil')||'normal'};
   p.profile.phase=qPhase.value;
   p.profile.phaseEnd=qPhaseEnd.value||null;
   p.phaseOverride=null;
   if(!p.weights.length) p.weights.push({date:today(),kg:w,waist:null});
-  save(); nav('prog');
+  save(); renderProfileBilan(); nav('prog');
+}
+/* ================= bilan professionnel du profil ================= */
+function imcCat(b){ return b<18.5?["Insuffisance pondérale","exp-soon"]:b<25?["Corpulence normale","stock-ok"]:b<30?["Surpoids","stock-low"]:b<35?["Obésité modérée (classe I)","stock-low"]:b<40?["Obésité sévère (classe II)","exp-soon"]:["Obésité morbide (classe III)","exp-soon"]; }
+function renderProfileBilan(){
+  const box=document.getElementById("profileBilan"); if(!box) return;
+  const p=P(); if(!p||!p.profile){ box.innerHTML=""; return; }
+  const pr=p.profile;
+  const b=+(pr.w/Math.pow(pr.h/100,2)).toFixed(1);
+  const [cat,cls]=imcCat(b);
+  const silAdj={longiligne:1.5,normal:0,athletique:-5,rondelet:3}[pr.sil||"normal"];
+  const silLabel={longiligne:"longiligne",normal:"standard",athletique:"athlétique",rondelet:"rondelet"}[pr.sil||"normal"];
+  const bf=Math.min(60,Math.max(5,Math.round(1.2*b+0.23*pr.age-10.8*(pr.sex==="h"?1:0)-5.4+silAdj)));
+  const ffm=+(pr.w*(1-bf/100)).toFixed(1);
+  const ffmi=+(ffm/Math.pow(pr.h/100,2)).toFixed(1);
+  const tg=targetsFor();
+  const senior=pr.age>=65;
+  const wMin=Math.round((senior?23:18.5)*Math.pow(pr.h/100,2)), wMax=Math.round((senior?28:25)*Math.pow(pr.h/100,2));
+  const eau=Math.round(pr.w*35/100)/10;
+  const bfOk=pr.sex==="h"?(bf<25&&bf>=10):(bf<32&&bf>=18);
+  const row=(l,v)=>`<tr><td style="color:var(--muted)">${l}</td><td><b>${v}</b></td></tr>`;
+  box.innerHTML=`<div class="card" style="border-left:4px solid var(--accent)">
+    <h2>📊 Bilan de ${p.name}</h2>
+    <table>
+      ${row("Silhouette déclarée",silLabel)}
+      ${row("IMC",b+" — "+cat+(senior&&b>=23&&b<=28?" ✅ (fourchette adaptée 65 ans et plus)":"")+(pr.sil==="athletique"&&b>=25?" ⚖️ À relativiser : silhouette athlétique, l excès vient du muscle, pas du gras":""))}
+      ${row("Masse grasse estimée",bf+" %"+(bfOk?" ✅":" ⚠️")+" (ajustée silhouette)")}
+      ${row("Masse maigre (muscles, os, eau)",ffm+" kg")}
+      ${row("FFMI (indice de masse musculaire)",ffmi+(ffmi>20?" 💪":""))}
+      ${row("Métabolisme de base (Mifflin-St Jeor)",pr.bmr+" kcal")}
+      ${row("Calories cibles du jour",tg.kcal+" kcal")}
+      ${row("Protéines cibles",tg.prot+" g")}
+      ${row("Poids de santé (IMC "+(senior?"23-28, adapté aux 65 ans et plus":"18,5-25"),wMin+" à "+wMax+" kg")}
+      ${row("Hydratation conseillée",eau+" L/jour")}
+    </table>
+    <div style="display:flex;align-items:center;gap:10px;margin-top:10px">${rockAva('width="44" height="44" style="flex:none"')}<div style="font-size:.85rem"><b>Coach Rock :</b> ${pr.goal==="masse"?"tu vises la masse : mange ton surplus propre et frappe la salle, les calories sont calibrées 🔥":pr.goal==="seche"?"en sèche : déficit maîtrisé et protéines hautes, le muscle reste, le gras part 💪":pr.goal==="maintien"?"en maintien : calories d équilibre, garde tes charges et ta régularité ⚖️":pr.goal==="recomp"?"en recomposition : protéines élevées + charges lourdes, la patience paie 🔄":pr.goal==="force"?"objectif force : mange pour performer, dors bien, et les chiffres monteront 🏋️":"remise en forme : régularité avant intensité, chaque repas compte ❤️"}</div></div>
+    <p style="font-size:.72rem;color:var(--muted);margin-top:8px">Masse grasse estimée par la formule de Deurenberg (à partir de l IMC, de l âge et du sexe) : indicateur indicatif, moins précis qu un pli cutané ou une balance impédancemètre. FFMI au-delà de 20-22 = musculature très développée. La silhouette déclarée affine l estimation : athlétique −5 points de gras, rondelet +3, longiligne +1,5. À partir de 65 ans, la fourchette de poids de santé est élargie (IMC 23-28) conformément aux recommandations gériatriques : un léger surpoids y est protecteur.</p>
+  </div>`;
 }
 function fillQuiz(){
   const p=P(); if(!p) return;
   qName.value=p.name; if(!p.profile) return;
   const pr=p.profile;
   qAge.value=pr.age; qWeight.value=pr.w; qHeight.value=pr.h; qSex.value=pr.sex;
-  setChip('qGoal',pr.goal); setChip('qLevel',pr.level); setChip('qDays',String(pr.days)); setChip('qDiet',pr.dietMode);
-  pr.gear.forEach(g=>setChipGear(g));
+  setChip('qGoal',pr.goal); setChip('qLevel',pr.level); setChip('qDays',String(pr.days)); setChip('qDiet',pr.dietMode); setChip('qSil',pr.sil||'normal');
+  (pr.gear||[]).forEach(g=>setChipGear(g));
   qPhase.value=pr.phase||'masse'; qPhaseEnd.value=pr.phaseEnd||'';
 }
 function setChipGear(v){ document.querySelectorAll('#qGear .chip').forEach(x=>{ if(x.dataset.v===v)x.classList.add('sel'); }); }
@@ -534,7 +584,7 @@ function currentPhase(){
   const pr=p.profile;
   if(pr.phaseEnd){
     const now=new Date(), end=new Date(pr.phaseEnd+'T23:59:59');
-    if(now>end){ const np=pr.phase==='masse'?'seche':'masse'; pr.phase=np; pr.phaseEnd=null; save(); }
+    if(now>end){ const np=pr.phase==='masse'?'seche':'masse'; pr.phase=np; pr.phaseEnd=null; S.phaseSwitchedOn=today(); save(); }
   }
   return pr.phase||'masse';
 }
@@ -582,12 +632,14 @@ const PROGRAM_NOTES={
   masse:"En prise de masse : surcharge progressive (ajoute du poids ou des reps chaque semaine), repos 2-3 min sur les séries lourdes, 8-12 répétitions. Cardio léger pour ne pas brûler le surplus.",
   seche:"En sèche : garde des charges lourdes pour préserver le muscle, réduis le repos à 60-90 s, ajoute 1-2 séances de cardio (HIIT ou marche rapide) pour augmenter la dépense.",
   force:"Objectif force : travaille en 5×5 sur les mouvements de base (squat, développé, soulevé de terre), 3-5 min de repos.",
-  forme:"Remise en forme : privilégie la régularité à l'intensité, soigne la technique, et vise 8-10 000 pas/jour en plus des séances."
+  forme:"Remise en forme : privilégie la régularité à l'intensité, soigne la technique, et vise 8-10 000 pas/jour en plus des séances.",
+  maintien:"Maintien : garde tes charges et ta routine, calorie d'équilibre. L'objectif est la stabilité : 2-3 séances/semaine suffisent, la régularité prime.",
+  recomp:"Recomposition : léger déficit calorique + protéines élevées (2,2 g/kg) + charges lourdes : tu perds du gras et gagnes du muscle en même temps, lentement mais sûrement."
 };
 function renderProgram(){
   const p=P(); if(!p||!p.profile) return;
   const ph=currentPhase(), pr=p.profile;
-  const goalLabel={masse:'Prise de masse',seche:'Sèche',force:'Force',forme:'Remise en forme'}[pr.goal];
+  const goalLabel={masse:'Prise de masse',seche:'Sèche',force:'Force',forme:'Remise en forme',maintien:'Maintien',recomp:'Recomposition'}[pr.goal];
   document.getElementById('progSummary').innerHTML=
     `<b>${p.name}</b> · objectif <b>${goalLabel}</b> · ${pr.days} séances/semaine · niveau ${pr.level} · phase actuelle : <b>${ph==='masse'?'🍞 prise de masse':'🔥 sèche'}</b>${streak()>0?` · 🔥 <b>${streak()} j</b> de régularité d'affilée`:''}.`;
   document.querySelectorAll('#view-prog .pill.bulk').forEach(x=>x.classList.toggle('sel',ph==='masse'));
@@ -699,8 +751,22 @@ function showTuto(name){
 }
 
 /* ================= versions ================= */
-const APP_VERSION="2.4";
+const APP_VERSION="3.6";
+
+if(typeof window!=="undefined"){ window.addEventListener("error",function(ev){ var b=document.getElementById("jsErr"); if(!b){ b=document.createElement("div"); b.id="jsErr"; b.style.cssText="position:fixed;bottom:70px;left:10px;right:10px;background:#e5484d;color:#fff;padding:10px;border-radius:12px;z-index:99999;font-size:.8rem"; document.body.appendChild(b);} b.textContent="Erreur JS: "+(ev&&ev.message?ev.message:"inconnue")+" — v"+APP_VERSION; }); }
 const VERSIONS=[
+ {v:"3.6",d:"27 déc. 2026",t:"Calories auto-réajustées",x:["Si la variation de poids contredit la phase (prise en sèche, perte en masse), Coach Rock réajuste automatiquement les calories de 200 à 250 kcal dans le bon sens","Il assume la faute avec humour : j avais mal calibré ton apport journalier...","Réajustement appliqué seulement si tes assiettes sont notées (au moins 4 jours sur 7) et si la pesée est significative","Défense du muscle : une sèche trop rapide remonte les calories, une prise trop rapide les réduit"]},
+ {v:"3.5",d:"27 déc. 2026",t:"Analyse intelligente des variations de poids",x:["L heure de pesée est enregistrée : Coach Rock détecte les pesées non comparables (ex : 07h à jeun contre 14h après manger)","Une variation dans la fluctuation normale (repas, eau, sel, 1% du poids) est déclarée non significative","Recommandation automatique d une pesée de contrôle le lendemain matin à 07h à jeun, avec rappel de Coach Rock à l ouverture"]},
+ {v:"3.4",d:"27 déc. 2026",t:"Pesée hebdomadaire Coach Rock",x:["Coach Rock demande ton poids à l ouverture de l appli si la dernière pesée date de plus de 7 jours","Il insiste jusqu à insertion (saisie validée entre 30 et 300 kg), sans redemander deux fois le même jour","Après la pesée : verdict motivant de Coach Rock avec l évolution en kg selon ta phase (masse ou sèche)"]},
+ {v:"3.3",d:"27 déc. 2026",t:"Bascule de phase annoncée",x:["Coach Rock annonce la bascule de phase (masse ou sèche) au jour J au lieu de la faire en silence","Proposition automatique de la prochaine date de bascule avec durée conseillée (12 semaines de sèche, 8 de masse)"]},
+ {v:"3.2",d:"27 déc. 2026",t:"Silhouette dans le profil",x:["Nouveau champ Silhouette naturelle au questionnaire : longiligne, standard, athlétique, rondelet","La masse grasse estimée est ajustée selon la silhouette (athlétique : -5 points de gras, rondelet : +3)","Si l IMC indique un surpoids avec une silhouette athlétique, le bilan précise que l excès vient du muscle"]},
+ {v:"3.1",d:"27 déc. 2026",t:"IMC adapté à l âge",x:["À partir de 65 ans, la fourchette de poids de santé passe à IMC 23-28 (recommandations gériatriques) au lieu de 18,5-25","Mention explicite dans le bilan quand l interprétation est adaptée à l âge"]},
+ {v:"3.0",d:"27 déc. 2026",t:"Bilan santé du profil",x:["Bilan professionnel affiché après le profil : IMC avec catégorie OMS, masse grasse estimée (Deurenberg), masse maigre, FFMI, métabolisme de base, calories et protéines cibles","Poids de santé et hydratation conseillée personnalisés","Commentaire de Coach Rock adapté à ton objectif"]},
+ {v:"2.9",d:"27 déc. 2026",t:"Objectifs profil enrichis",x:["Nouveaux objectifs au questionnaire : Maintien/stabilisation (calories d'équilibre) et Recomposition corporelle (léger déficit + protéines élevées)","Calcul des calories adapté à chaque objectif, plus seulement masse ou sèche"]},
+ {v:"2.8",d:"27 déc. 2026",t:"Coach Rock chef de cuisine",x:["Modèle rapide retiré des Assiettes (les plats se rappellent directement dans chaque repas)","Coach Rock suggère des plats adaptés aux calories (et protéines) restantes du jour, à l'heure et à la phase masse/sèche"]},
+ {v:"2.7",d:"27 déc. 2026",t:"Diagnostic écran intégré",x:["Toute erreur d'affichage s'affiche maintenant en rouge sur l'écran (plus de panne silencieuse)","Version visible directement dans l'onglet Assiettes","Protection contre les anciennes données corrompues"]},
+ {v:"2.6",d:"27 déc. 2026",t:"Crash des Assiettes corrigé",x:["Correction du bug qui empêchait l'onglet Assiettes de s'afficher (les cartes de repas et le bouton photo n'apparaissaient pas)","Le bilan du jour plantait l'affichage : réparé"]},
+ {v:"2.5",d:"27 déc. 2026",t:"Photo iPhone réparée",x:["Bouton photo compatible iPhone : le sélecteur de photo/s appareil photo s'ouvre désormais à coup sûr dans l'app installée","Champ photo natif (méthode label, sans JavaScript)"]},
  {v:"2.4",d:"27 déc. 2026",t:"Coach Rock nutritionniste",x:["Coach Rock encourage l'assiduité au régime automatiquement dans Assiettes (messages adaptés à tes apports du jour)","Rubrique Booster ma motivation retirée","Correction du fichier cassé publié brièvement (aucun bouton ne répondait)"]},
  {v:"2.3",d:"27 déc. 2026",t:"Assiettes refondues",x:["Date du jour affichée en premier dans Assiettes","Liste des repas : petit-déjeuner, déjeuner, goûter, dîner, collation","Saisie manuelle OU photo, apports calculés automatiquement dans tous les cas","Analyse IA automatique dès la photo (aliments, macros, vitamines)","Suivi des vitamines 🌿 par repas et sur la journée"]},
  {v:"2.2",d:"27 déc. 2026",t:"Coach Rock guide",x:["Boutons Coach Rock (avec son portrait) dans le Journal des versions : explication des nouveautés et visite guidée de l'appli","Liste des fonctionnalités de l'appli dans Réglages","Coach Rock répond aux questions sur les versions et fonctionnalités"]},
@@ -730,6 +796,7 @@ function renderChangelog(){
   }catch(e){}
   const el=document.getElementById("appVersion");
   if(el) el.textContent="v"+APP_VERSION;
+  var av=document.getElementById("assVer"); if(av) av.textContent="v"+APP_VERSION;
   const box=document.getElementById("changelog");
   if(!box) return;
   const cur=VERSIONS[0];
@@ -891,15 +958,91 @@ function copyShopping(){
   navigator.clipboard?navigator.clipboard.writeText(txt).then(()=>alert('Liste copiée ! Colle-la où tu veux 📋')):alert(txt);
 }
 
+/* ================= pesée réclamée par Coach Rock ================= */
+function lastWeightDate(){ const p=P(); return (p.weights&&p.weights.length)?p.weights[p.weights.length-1].date:null; }
+function rockAskWeight(){
+  const p=P(); if(!p||!p.profile) return;
+  if(S.weightAskLast===today()) return;
+  const last=lastWeightDate();
+  if(last&&daysBetween(last,today())<7) return;
+  const prevEntry=p.weights.length?p.weights[p.weights.length-1]:null;
+  const prev=prevEntry?prevEntry.kg:null;
+  const prevH=prevEntry&&prevEntry.hh!==undefined?prevEntry.hh:null;
+  const bulk=currentPhase()==='masse';
+  let kg=null, tries=0;
+  while(tries<3){
+    tries++;
+    const rep=prompt("🗿 Coach Rock : monte sur la balance, champion !"+(prev?"\nPoids enregistré : "+prev+" kg (le "+fmt(last)+").":"")+"\nTon poids du jour en kg :",prev?String(prev):"");
+    if(rep===null){ alert("Coach Rock ne lâchera pas l'affaire 😤 Il te demandera encore à la prochaine ouverture. Un vrai Glotin se pèse chaque semaine !"); return; }
+    const v=parseFloat(String(rep).replace(",","."));
+    if(!isFinite(v)||v<30||v>300){ alert("Poids invalide : entre un nombre en kg entre 30 et 300."); continue; }
+    kg=Math.round(v*10)/10; break;
+  }
+  if(kg===null) return;
+  const h=new Date().getHours();
+  p.weights.push({date:today(),kg,waist:null,hh:h});
+  p.profile.w=kg;
+  S.weightAskLast=today(); save();
+  try{ renderWeightChart(); renderWeightTable(); renderProfileBilan(); }catch(e){}
+  const delta=prev?Math.round((kg-prev)*10)/10:null;
+  const noise=prev?Math.max(0.4,Math.floor(prev*0.0075*10)/10):0; // fluctuation normale (0,75% du poids) : repas, eau, sel
+  const timingShift=prevH!==null&&Math.abs(prevH-h)>=2;          // pesées à des moments trop différents
+  const matin=h>=6&&h<10;
+  let verdict, fiable=true;
+  if(delta===null){
+    verdict="Premier relevé enregistré : "+kg+" kg ("+h+"h). On suit la tendance dès maintenant 💪"+(matin?"":" Astuce : la référence fiable, c'est le matin à jeun. Pèse-toi demain à 07h pour ancrer la base.");
+  } else if(Math.abs(delta)<=noise){
+    fiable=false;
+    verdict="Variation : "+(delta>=0?"+":"")+delta+" kg, MAIS rien de significatif 🧐"+
+      (timingShift?" Tes deux pesées ne sont pas comparables : la dernière était à "+prevH+"h, celle-ci à "+h+"h.":" Une variation de "+Math.abs(delta)+" kg reste dans la fluctuation normale (repas, hydratation, sel).")+
+      "\nRecommandation Coach Rock : nouvelle pesée DEMAIN MATIN à 07h, à jeun, après passage aux toilettes, dans les mêmes conditions que ta pesée de référence : c'est la seule façon de juger une vraie tendance.";
+  } else if(bulk){
+    verdict=(delta>0?"Prise de masse en bonne voie : +"+delta+" kg depuis la dernière pesée 🔥 Le muscle se construit !":delta<0?"-"+Math.abs(delta)+" kg depuis la dernière pesée : mange ton surplus, on veut du muscle, pas de déficit !":"Poids stable ("+kg+" kg) : mange un peu plus proprement pour faire monter la balance.")
+      +(timingShift?"\nNuance : pesée à "+h+"h contre "+prevH+"h la dernière fois. Pour confirmer la tendance, contrôle demain matin à 07h à jeun.":"");
+  } else if(delta>0){
+    verdict="+"+delta+" kg depuis la dernière pesée : en sèche, on veut que ça descende. Reprends le cap au prochain repas !"+(timingShift?"\nNuance : pesée à "+h+"h contre "+prevH+"h la dernière fois. Contrôle demain matin à 07h à jeun avant de tirer des conclusions.":"");
+  } else {
+    verdict="Sèche efficace : "+Math.abs(delta)+" kg de moins depuis la dernière pesée 🔥 Continue !"+(timingShift?"\nNuance : pesée à "+h+"h contre "+prevH+"h la dernière fois. Contrôle demain matin à 07h à jeun pour confirmer.":"");
+  }
+  if(!fiable||!matin&&delta!==null) S.reWeighTomorrow=today();
+  const adjMsg=autoAdjustNutrition(delta,fiable);
+  alert("Pesée enregistrée : "+kg+" kg ("+h+"h) ✅\n"+verdict+(adjMsg?"\n\n"+adjMsg:""));
+}
+/* ================= réajustement nutritionnel automatique ================= */
+function adher7j(){ const p=P(); let n=0; for(let i=0;i<7;i++){ const d=new Date(); d.setDate(d.getDate()-i); if(dayTotalsAt(d.toISOString().slice(0,10)).kcal>0) n++; } return n; }
+function autoAdjustNutrition(delta,fiable){
+  const p=P(); if(!p||!p.profile||delta===null||!fiable) return null;
+  const ph=currentPhase(), bulk=ph==='masse';
+  const prev=p.weights.length>1?p.weights[p.weights.length-2].kg:null; if(!prev) return null;
+  if(adher7j()<4) return "Note Coach Rock : tes repas des 7 derniers jours ne sont pas tous notés, je ne peux pas encore juger si l'écart vient des calories ou d'un suivi irrégulier. Journalise tes assiettes pour que je calibre au plus juste 😉";
+  const tg=targetsFor(); const oldK=tg.kcal;
+  let adj=0, msg=null;
+  if(!bulk&&delta>0){ adj=-250; p.nutriAdj=(p.nutriAdj||0)+adj;
+    msg="Oh la, jeune athlète ! Cette prise de "+(Math.round(delta*10)/10)+" kg n'est pas de ta faute : j'avais mal calibré ton apport journalier de base ("+oldK+" kcal). Un simple réajustement à "+targetsFor().kcal+" kcal/jour devrait rétablir la situation 💪 Tes séances restent calibrées sur ta sèche.";
+  } else if(!bulk&&delta<-prev*0.015){ adj=200; p.nutriAdj=(p.nutriAdj||0)+adj;
+    msg="Attention champion : "+Math.abs(Math.round(delta*10)/10)+" kg perdu cette semaine, c'est trop rapide, on risque le muscle. Je remonte légèrement tes calories à "+targetsFor().kcal+" kcal/jour pour que la sèche reste propre et durable 💪";
+  } else if(bulk&&delta<0){ adj=250; p.nutriAdj=(p.nutriAdj||0)+adj;
+    msg="Oh la, jeune athlète ! Cette perte de "+Math.abs(Math.round(delta*10)/10)+" kg n'est pas de ta faute : j'avais sous-estimé ton apport journalier ("+oldK+" kcal). Je le monte à "+targetsFor().kcal+" kcal/jour et la balance va repartir dans le bon sens 💪";
+  } else if(bulk&&delta>prev*0.01){ adj=-200; p.nutriAdj=(p.nutriAdj||0)+adj;
+    msg="Bonne prise, mais un peu rapide : "+(Math.round(delta*10)/10)+" kg en une semaine, c'est aussi du gras. Je coupe un peu le surplus : "+targetsFor().kcal+" kcal/jour, pour que la masse reste propre 💪";
+  }
+  if(adj!==0){ save(); try{ renderAssiette(); renderProfileBilan(); }catch(e){} }
+  return msg;
+}
 /* ================= suivi poids ================= */
 function addWeight(){
   const p=P(); const kg=+document.getElementById('wVal').value;
   if(!kg) return alert('Entre un poids en kg.');
   const waist=+document.getElementById('wWaist').value||null;
-  p.weights.push({date:today(),kg,waist});
+  p.weights.push({date:today(),kg,waist,hh:new Date().getHours()});
   if(p.profile) p.profile.w=kg;
   save(); document.getElementById('wVal').value=''; document.getElementById('wWaist').value='';
   renderWeightChart(); renderWeightTable();
+  const prev2=p.weights.length>1?p.weights[p.weights.length-2].kg:null;
+  if(prev2){ const d=Math.round((kg-prev2)*10)/10; const noise=Math.max(0.4,Math.floor(prev2*0.0075*10)/10);
+    const adjMsg=autoAdjustNutrition(d,Math.abs(d)>noise);
+    if(adjMsg) alert(adjMsg);
+  }
 }
 function renderWeightTable(){
   const p=P();
@@ -1003,11 +1146,18 @@ function foodLog(){
   return p.foodLog[d];
 }
 function targetsFor(){
-  const p=P(), pr=p.profile, ph=currentPhase(), bulk=ph==='masse';
-  const tdee=Math.round(pr.bmr*(pr.goal==='forme'?1.375:1.55));
-  const kcal=bulk?tdee+300:tdee-450;
-  return {kcal, prot:Math.round(pr.w*(bulk?1.8:2.2)), fat:Math.round(pr.w*(bulk?1.0:0.9)),
-          carbs:Math.max(80,Math.round((kcal-Math.round(pr.w*(bulk?1.8:2.2))*4-Math.round(pr.w*(bulk?1.0:0.9))*9)/4))};
+  const p=P(), pr=p.profile, ph=currentPhase();
+  const bulk=(pr.goal==='masse'||pr.goal==='force')?true:(pr.goal==='seche'?false:ph==='masse');
+  const act=pr.goal==='forme'?1.375:(pr.goal==='maintien'?1.45:1.55);
+  const tdee=Math.round(pr.bmr*act);
+  let kcal,prot,fat;
+  if(pr.goal==='maintien'){ kcal=tdee; prot=Math.round(pr.w*1.8); fat=Math.round(pr.w*1.0); }
+  else if(pr.goal==='recomp'){ kcal=tdee-200; prot=Math.round(pr.w*2.2); fat=Math.round(pr.w*0.9); }
+  else if(bulk){ kcal=tdee+300; prot=Math.round(pr.w*1.8); fat=Math.round(pr.w*1.0); }
+  else { kcal=tdee-450; prot=Math.round(pr.w*2.2); fat=Math.round(pr.w*0.9); }
+  kcal=Math.max(1200,Math.min(5500,kcal+(p.nutriAdj||0)));
+  const carbs=Math.max(80,Math.round((kcal-prot*4-fat*9)/4));
+  return {kcal,prot,fat,carbs};
 }
 function entryKcal(e){ return Math.round(e.p*4+e.g*4+e.l*9); }
 function dayTotals(){
@@ -1027,7 +1177,7 @@ function delDrink(i){ const log=foodLog(); log.boissons.splice(i,1); save(); ren
 function addWater(d){ const p=P(); if(!p.water) p.water={}; p.water[today()]=Math.max(0,Math.min(12,getWater()+d)); save(); renderAssiette(); }
 function toggleCheat(){ const log=foodLog(); log.cheat=!log.cheat; save(); renderAssiette(); }
 function renderBilan(tg,tot){
-  const p=P(), ph=currentPhase(), bulk=ph==='masse';
+  const p=P(), log=foodLog(), ph=currentPhase(), bulk=ph==='masse';
   const h=new Date().getHours();
   const pct=(a,b)=>Math.round(a/b*100);
   let stat='',sugg=[];
@@ -1089,7 +1239,8 @@ function vitOf(name){ const t=normTxt(name);
   if(/(whey|huile|eau|sucre|confiture|nutella)/.test(t)) return 0;
   return 1; }
 function vitOfE(e){ return e.v!==undefined?e.v:vitOf(e.name); }
-function renderAssiette(){
+function renderAssiette(){ try{ _renderAssiette(); }catch(e){ var ml=document.getElementById("mealsLog"); if(ml) ml.innerHTML="<div class=\"card\" style=\"border:2px solid #e5484d\"><h2>⚠️ Erreur affichage des repas</h2><p style=\"font-size:.85rem\">"+e.message+"</p><p style=\"font-size:.75rem;color:var(--muted)\">Version "+APP_VERSION+" — fais une capture et envoie-la à ton assistant pour corriger.</p></div>"; } }
+function _renderAssiette(){
   const p=P(); if(!p||!p.profile) return;
   if(!alimDate.value) alimDate.value=today();
   const isToday=alimDate.value===today();
@@ -1097,8 +1248,6 @@ function renderAssiette(){
     ? `<b>📅 Aujourd'hui — ${fmtLong(alimDate.value)}</b><br>Pour chaque repas : saisis ton plat ✍️ ou prends-le en photo 📷, les apports (protéines, glucides, lipides, vitamines, calories) se calculent automatiquement.`
     : `<b>📅 ${fmtLong(alimDate.value)}</b><br><button class="chip" style="margin-top:6px" onclick="alimDate.value=today();renderAssiette()">↩️ Revenir à aujourd'hui</button>`;
   // modèle rapide
-  quickAdd.innerHTML='<option value="">— choisir un aliment rapide —</option>'+
-    Object.keys(FOOD_DB).map(k=>`<option>${k}</option>`).join('');
   // cibles + progression
   const tg=targetsFor(), tot=dayTotals();
   const log0=foodLog();
@@ -1122,8 +1271,8 @@ function renderAssiette(){
     return `<div class="card"><h2>${label} — ${entries.reduce((s,e)=>s+entryKcal(e),0)} kcal · ${mvit} 🌿</h2>
       <div class="row" style="margin-top:6px;align-items:end">
         <div><label>📷 Prendre mon plat en photo (analyse IA auto)</label>
-          <button class="btn ghost" style="margin-top:0" onclick="document.getElementById('photoInp_${key}').click()">${log[key+'_photo']?'📷 Nouvelle photo':'📷 Photographier mon assiette'}</button>
-          <input id="photoInp_${key}" type="file" accept="image/*" style="display:none" onchange="photoMeal('${key}',this)"/></div>
+          <label class="btn ghost" style="margin-top:0;display:inline-block" for="photoInp_${key}">${log[key+'_photo']?'📷 Nouvelle photo':'📷 Photographier mon assiette'}</label>
+          <input id="photoInp_${key}" type="file" accept="image/*" style="position:absolute;left:-9999px;top:0;height:1px;width:1px;opacity:0" onchange="photoMeal('${key}',this)"/></div>
         <div><label>✍️ Ou décrire mon plat à la main</label><input id="f${key}" placeholder="Ex : poulet riz courgettes" onchange="autoEstimate('${key}')"/></div>
         ${(key==='dejeuner'||key==='diner')?'<div><label>Type</label><select id="sub'+key+'"><option value="Plat">Plat</option><option value="Entrée">Entrée</option><option value="Dessert">Dessert</option></select></div>':''}
       </div>
@@ -1143,6 +1292,7 @@ function renderAssiette(){
     </div>`;
   }).join('');
   rockDietCoach();
+  rockSuggestMeal();
   save();
 }
 function rockDietCoach(){
@@ -1168,14 +1318,47 @@ function rockDietCoach(){
   }
   box.innerHTML=`${rockAva('width="44" height="44" style="flex:none"')}<div style="font-size:.9rem"><b>Coach Rock :</b> ${msg}</div>`;
 }
-function quickMeal(){
-  const key=quickAdd.value; if(!key) return;
-  const [p,g,l]=FOOD_DB[key];
-  // ajoute au repas le plus probable selon l'heure
-  const h=new Date().getHours();
-  const slot=h<10?'petit':h<14?'dejeuner':h<17?'gouter':'diner';
-  const log=foodLog(); if(!log[slot]) log[slot]=[];
-  log[slot].push({name:key,p,g,l,v:vitOf(key)}); save(); renderAssiette(); quickAdd.value='';
+/* ===== Coach Rock nutritionniste : suggestions selon les calories restantes ===== */
+function currentMealSlot(){ const h=new Date().getHours(); return h<10?'petit':h<14?'dejeuner':h<17?'gouter':h<22?'diner':'collation'; }
+const ROCK_DISHES={
+  petit:[["Omelette 3 oeufs + 2 tranches pain complet + 1 banane",480,28,45,15],["Skyr + flocons d'avoine + miel + amandes",430,30,50,12],["Fromage blanc + fruits rouges + noix",300,20,25,10]],
+  dejeuner:[["Poulet roti + riz complet + brocolis",650,52,60,18],["Saumon + quinoa + courgettes grillees",620,42,45,28],["Boeuf 5% + pates completes + salade verte",700,48,70,20]],
+  gouter:[["Fromage blanc + banane + beurre de cacahuete",380,22,40,14],["Poignee d'amandes + pomme",320,8,35,20],["Shake proteine + flocons d'avoine",400,35,40,8]],
+  diner:[["Dinde + patate douce + haricots verts",560,48,55,12],["Cabillaud + purée de courgettes + huile d'olive",450,40,20,25],["Tofu + legumes sautes + riz basmati",520,30,60,18]],
+  collation:[["Skyr nature + cannelle",110,16,6,1],["Oeuf dur + tomates cerises",90,7,4,6],["Gellee de skyr + baies",130,17,10,2]]
+};
+function rockSuggestMeal(){
+  const box=document.getElementById('rockSuggestBox'); if(!box) return;
+  const p=P(); if(!p||!p.profile){ box.innerHTML=''; return; }
+  const tg=targetsFor(), tot=dayTotals();
+  const remainK=Math.max(0,tg.kcal-tot.kcal), remainP=Math.max(0,tg.prot-tot.p);
+  const slot=currentMealSlot(), h=new Date().getHours();
+  const bulk=currentPhase()==='masse';
+  let dishes=ROCK_DISHES[slot].slice();
+  if(remainK>0){
+    dishes.sort((a,b)=>{
+      const da=Math.abs(a[1]-Math.min(remainK,700)), db=Math.abs(b[1]-Math.min(remainK,700));
+      const pa=remainP>10?(b[2]-a[2]):0; // prioriser les proteines s'il en manque
+      return (da+pa*8)-(db+pa*0) || db-da;
+    });
+    // tri simple : mieux note = proche des kcal restantes + riche en proteines si besoin
+    dishes=ROCK_DISHES[slot].map(d=>{
+      let score=100-Math.abs(d[1]-Math.min(remainK,700))/12;
+      if(remainP>10) score+= (d[2]/remainP)*30;
+      if(bulk&&d[1]>=450) score+=10;
+      if(!bulk&&d[1]<=450) score+=10;
+      return {d,score};
+    }).sort((a,b)=>b.score-a.score).map(x=>x.d);
+  }
+  const top=dishes.slice(0,3);
+  const kcalEst=top.reduce((s,d)=>0,0);
+  box.innerHTML=`<div class="card" style="border-left:4px solid var(--accent)">
+    <div style="display:flex;align-items:center;gap:10px;margin-bottom:8px">${rockAva('width="44" height="44" style="flex:none"')}<div style="font-size:.92rem"><b>Coach Rock :</b> il te reste <b>${remainK} kcal</b>${remainP>10?` et <b>${Math.round(remainP)} g</b> de protéines`:''} aujourd'hui. Pour ${MEALS.find(m=>m[0]===slot)[1].replace(/^[^ ]+ /,'')} voici mes suggestions 🔥</div></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+      ${top.map(d=>`<span class="chip" style="padding:8px 12px;font-size:.82rem">🍽️ ${d[0]} <i style="color:var(--muted);font-style:normal">· ${d[1]} kcal · ${d[2]} g prot.</i></span>`).join('')}
+    </div>
+    <p style="font-size:.75rem;color:var(--muted);margin-top:8px">Note le plat retenu dans le champ du repas : les apports se calculent automatiquement. Suggestions adaptées à ${bulk?'ta prise de masse':'ta sèche'} et à l'heure (${h}h).</p>
+  </div>`;
 }
 function normTxt(s){ return s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,''); }
 function estimateMacros(text){
@@ -1207,7 +1390,7 @@ function autoEstimate(key){
 }
 function dishOptions(){
   const d=S.dishes||{};
-  return Object.values(d).sort((a,b)=>b.n-a.n).slice(0,25)
+  return Object.values(d).filter(x=>x&&x.name&&typeof x.n==="number"&&isFinite(x.n)).sort((a,b)=>b.n-a.n).slice(0,25)
     .map(x=>`<option value="${encodeURIComponent(JSON.stringify(x))}">${x.name} (P${x.p}·G${x.g}·L${x.l}) — mangé ${x.n}×</option>`).join('');
 }
 function recallDish(key,sel){
@@ -1762,11 +1945,33 @@ function renderLogoGallery(){
       <div>${l.img?`<img src="${document.body.classList.contains('light')?LOGO_B64_DARK:LOGO_B64_LIGHT}" style="max-height:72px"/>`:l.svg}</div><div style="margin-top:8px;font-size:.8rem">${l.name}${l.id===S.logo?' ✅':''}</div></div>`).join('');
 }
 
+/* ================= annonce de bascule de phase ================= */
+function phaseSwitchNotice(){
+  const p=P(); if(!p||!p.profile) return;
+  if(!S.phaseSwitchedOn||S.phaseSwitchedSeen===S.phaseSwitchedOn) return;
+  S.phaseSwitchedSeen=S.phaseSwitchedOn; save();
+  const pr=p.profile;
+  const weeks=pr.phase==='seche'?12:8;
+  const d=new Date(); d.setDate(d.getDate()+weeks*7);
+  const iso=d.toISOString().slice(0,10);
+  alert(pr.phase==='seche'
+    ?"🔥 Coach Rock : la SÈCHE commence aujourd'hui ! Calories en déficit, protéines hautes, repos courts et cardio : tout est déjà adapté automatiquement (Assiettes, séances, Bilan)."
+    :"🍞 Coach Rock : la PRISE DE MASSE reprend aujourd'hui ! Surplus calorique appliqué, repos allongés : mange propre et frappe la salle !");
+  const rep=prompt("Coach Rock : quand basculer vers "+(pr.phase==='seche'?"la prise de masse":"la sèche")+" ?\nDurée conseillée : "+weeks+" semaines.\nDate au format AAAA-MM-JJ (vide = je déciderai plus tard) :",iso);
+  if(rep&&/^\d{4}-\d{2}-\d{2}$/.test(rep)){
+    pr.phaseEnd=rep; save(); fillQuiz();
+    alert("Parfait Glotin : bascule programmée le "+rep+" ⚡ L'appli s'occupera du reste.");
+  }
+}
 /* ================= init ================= */
 function refreshAll(){ fillQuiz(); }
 renderMembers();
 applyLogo();
 renderChangelog();
+try{ renderProfileBilan(); }catch(e){}
+try{ phaseSwitchNotice(); }catch(e){}
+try{ rockAskWeight(); }catch(e){}
+try{ if(S.reWeighTomorrow&&S.reWeighMorning!==today()){ const hh=new Date().getHours(); if(hh>=6&&hh<11){ S.reWeighMorning=today(); save(); const r=prompt("🗿 Coach Rock : pesée de contrôle du matin ! Comme convenu, monte sur la balance À JEUN et donne-moi ton poids en kg :",""); if(r){ const v=parseFloat(String(r).replace(",",".")); if(isFinite(v)&&v>=30&&v<=300){ const p=P(); p.weights.push({date:today(),kg:Math.round(v*10)/10,waist:null,hh:new Date().getHours()}); p.profile.w=Math.round(v*10)/10; S.reWeighTomorrow=null; save(); try{ renderWeightChart(); renderWeightTable(); renderProfileBilan(); }catch(e){} alert("Pesée de contrôle enregistrée : "+v+" kg à jeun ✅ Celle-ci compte, elle est comparable à ta référence !"); } } } } }catch(e){}
 try{ document.getElementById('rockFabAva').innerHTML=rockAva('width="52" height="52"'); }catch(e){}
 try{ rockNag(); }catch(e){}
 try{ rockOnboard(); }catch(e){}
@@ -1776,7 +1981,7 @@ if(S.current&&P()){ fillQuiz(); boost(); } else if(S.members.length===0){
   S.current='Jérôme'; save(); renderMembers();
   document.getElementById('qName').value='Jérôme';
 }
-document.querySelector('.tab[data-tab="quiz"]').onclick=()=>{ nav('quiz'); if(P()) fillQuiz(); };
+document.querySelector('.tab[data-tab="quiz"]').onclick=()=>{ nav('quiz'); if(P()){ fillQuiz(); renderProfileBilan(); } };
 </script>
 </body>
 </html>
