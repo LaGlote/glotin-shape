@@ -147,6 +147,9 @@
   .bubble{animation:bubbleIn .3s ease both;}
   #boostBanner{animation:viewIn .35s ease both;}
   table{transition:opacity .2s ease;}
+  table.stock-t{table-layout:auto;font-size:.78rem;}
+  table.stock-t th,table.stock-t td{padding:5px 4px;white-space:normal;word-break:break-word;}
+  table.stock-t th{font-size:.62rem;letter-spacing:.2px;}
   input,select{transition:border-color .2s ease,box-shadow .2s ease;}
   input:focus,select:focus{outline:none;box-shadow:0 0 0 2px color-mix(in srgb,var(--accent) 35%,transparent);}
   @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
@@ -361,8 +364,8 @@
   <div id="view-stock" class="hidden">
     <div class="card">
       <h2>💊 Mon stock de compléments</h2>
-      <table>
-        <thead><tr><th>Complément</th><th>Marque</th><th>Reste</th><th>Dose/j</th><th>Péremption</th><th>Statut</th><th>Actions</th></tr></thead>
+      <table class="stock-t">
+        <thead><tr><th>Compl.</th><th>Marque</th><th>Reste</th><th>Dose</th><th>Pérem.</th><th>Statut</th><th></th></tr></thead>
         <tbody id="stockBody"></tbody>
       </table>
       <div class="row" style="margin-top:14px">
@@ -878,7 +881,7 @@ function showTuto(name){
 }
 
 /* ================= versions ================= */
-const APP_VERSION="4.6";
+const APP_VERSION="4.7";
 
 function _jsErrLog(txt){ try{ S.jsErrLog=(S.jsErrLog||[]).slice(-9); S.jsErrLog.push(txt); save(); }catch(e){} }
 function _jsErrShow(msg){ var b=document.getElementById("jsErr"); if(!b){ b=document.createElement("div"); b.id="jsErr"; b.style.cssText="position:fixed;bottom:70px;left:10px;right:10px;background:#e5484d;color:#fff;padding:10px;border-radius:12px;z-index:99999;font-size:.8rem"; document.body.appendChild(b);} b.textContent="Erreur JS: "+msg+" — v"+APP_VERSION; }
@@ -896,7 +899,8 @@ if(typeof window!=="undefined"){
   });
 }
 const VERSIONS=[
-         {v:"4.6",d:"27 déc. 2026",t:"Clés protégées à l import",x:["Correction : importer une sauvegarde n efface plus ta clé API Mistral ni ton token GitHub enregistrés sur l appareil","Les clés restent strictement locales : jamais dans les fichiers de sauvegarde, jamais effacées par un import"]},
+          {v:"4.7",d:"27 déc. 2026",t:"Compléments lisibles sur iPhone",x:["Tableau du stock redimensionné pour l écran iPhone : en-têtes raccourcis (Compl., Marque, Reste, Dose, Pérem., Statut)","Police et marges resserrées, retour à la ligne autorisé : plus aucune colonne coupée sur les bords","Colonne Actions allégée (icône seule)"]},
+{v:"4.6",d:"27 déc. 2026",t:"Clés protégées à l import",x:["Correction : importer une sauvegarde n efface plus ta clé API Mistral ni ton token GitHub enregistrés sur l appareil","Les clés restent strictement locales : jamais dans les fichiers de sauvegarde, jamais effacées par un import"]},
 {v:"4.5",d:"27 déc. 2026",t:"Le vrai coupable du 409 démasqué",x:["Correction : GitHub refusait la sauvegarde car elle contenait des secrets (clé Mistral, token). Les secrets sont désormais automatiquement exclus du fichier de sauvegarde","Les clés restent protégées dans ton iPhone : elles ne quittent jamais l appareil","La sauvegarde contient tout le reste : profils, séances, assiettes, pesées, préférences"]},
 {v:"4.4",d:"27 déc. 2026",t:"Diagnostics des erreurs",x:["Capture enrichie des erreurs JS : fichier, ligne et pile d appel affichés au lieu du vague Script error de Safari","Détection des promesses rejetées non gérées (cause fréquente des erreurs invisibles)","Nouvelle carte Diagnostics dans Réglages : historique des 5 dernières erreurs enregistrées"]},
 {v:"4.3",d:"27 déc. 2026",t:"Sauvegarde GitHub robuste",x:["Le message d échec affiche maintenant l explication exacte renvoyée par GitHub (plus de simple code 409)","Nouvelle tentative automatique en cas de conflit de fichier","Le nom du repo est nettoyé automatiquement (espaces, URL complète acceptée)"]},
@@ -1652,7 +1656,7 @@ function renderStock(){
       let expTxt=ed===null?'—':(ed<0?'⌛ périmé !':ed<30?`⌛ ${ed} j`:`📅 ${ed} j`);
       const expCls=ed!==null&&ed<30?'exp-soon':'';
       return `<tr><td>${s.name}</td><td>${s.brand||'—'}</td><td>${s.qty} ${s.unit}</td><td>${s.dose||'—'}</td>
-        <td class="${expCls}">${s.exp?fmt(s.exp)+' ('+expTxt+')':expTxt}</td>
+        <td class="${expCls}">${s.exp?fmt(s.exp)+(ed!==null&&ed<30?' ⌛':'')+' '+expTxt.replace('⌛ ',''):expTxt}</td>
         <td class="${stat}">${statTxt}</td>
         <td><button class="chip" style="padding:3px 10px" onclick="delStock(${i})">🗑</button></td></tr>`;
     }).join('');
