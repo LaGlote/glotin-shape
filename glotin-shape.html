@@ -878,7 +878,7 @@ function showTuto(name){
 }
 
 /* ================= versions ================= */
-const APP_VERSION="4.5";
+const APP_VERSION="4.6";
 
 function _jsErrLog(txt){ try{ S.jsErrLog=(S.jsErrLog||[]).slice(-9); S.jsErrLog.push(txt); save(); }catch(e){} }
 function _jsErrShow(msg){ var b=document.getElementById("jsErr"); if(!b){ b=document.createElement("div"); b.id="jsErr"; b.style.cssText="position:fixed;bottom:70px;left:10px;right:10px;background:#e5484d;color:#fff;padding:10px;border-radius:12px;z-index:99999;font-size:.8rem"; document.body.appendChild(b);} b.textContent="Erreur JS: "+msg+" — v"+APP_VERSION; }
@@ -896,7 +896,8 @@ if(typeof window!=="undefined"){
   });
 }
 const VERSIONS=[
-        {v:"4.5",d:"27 déc. 2026",t:"Le vrai coupable du 409 démasqué",x:["Correction : GitHub refusait la sauvegarde car elle contenait des secrets (clé Mistral, token). Les secrets sont désormais automatiquement exclus du fichier de sauvegarde","Les clés restent protégées dans ton iPhone : elles ne quittent jamais l appareil","La sauvegarde contient tout le reste : profils, séances, assiettes, pesées, préférences"]},
+         {v:"4.6",d:"27 déc. 2026",t:"Clés protégées à l import",x:["Correction : importer une sauvegarde n efface plus ta clé API Mistral ni ton token GitHub enregistrés sur l appareil","Les clés restent strictement locales : jamais dans les fichiers de sauvegarde, jamais effacées par un import"]},
+{v:"4.5",d:"27 déc. 2026",t:"Le vrai coupable du 409 démasqué",x:["Correction : GitHub refusait la sauvegarde car elle contenait des secrets (clé Mistral, token). Les secrets sont désormais automatiquement exclus du fichier de sauvegarde","Les clés restent protégées dans ton iPhone : elles ne quittent jamais l appareil","La sauvegarde contient tout le reste : profils, séances, assiettes, pesées, préférences"]},
 {v:"4.4",d:"27 déc. 2026",t:"Diagnostics des erreurs",x:["Capture enrichie des erreurs JS : fichier, ligne et pile d appel affichés au lieu du vague Script error de Safari","Détection des promesses rejetées non gérées (cause fréquente des erreurs invisibles)","Nouvelle carte Diagnostics dans Réglages : historique des 5 dernières erreurs enregistrées"]},
 {v:"4.3",d:"27 déc. 2026",t:"Sauvegarde GitHub robuste",x:["Le message d échec affiche maintenant l explication exacte renvoyée par GitHub (plus de simple code 409)","Nouvelle tentative automatique en cas de conflit de fichier","Le nom du repo est nettoyé automatiquement (espaces, URL complète acceptée)"]},
 {v:"4.2",d:"27 déc. 2026",t:"Réglages enfin stable",x:["Correction : le bandeau rouge restant à l ouverture des Réglages (l app remplissait un encart de logos retiré autrefois)","Balayage complet : chaque élément utilisé existe, test automatisé anti-régression"]},
@@ -1857,7 +1858,11 @@ function importJSON(ev){
   const r=new FileReader();
   r.onload=()=>{ try{ const d=JSON.parse(r.result);
     if(!Array.isArray(d.members)) throw 0;
-    S=Object.assign(S,d); save(); renderMembers(); alert('Import réussi ✅'); nav('famille');
+    const keepKey=S.mistralKey||"", keepTok=(S.gh&&S.gh.token)||"";
+    S=Object.assign(S,d);
+    if(!S.mistralKey&&keepKey) S.mistralKey=keepKey;
+    if(!S.gh) S.gh={}; if(!S.gh.token&&keepTok) S.gh.token=keepTok;
+    save(); renderMembers(); alert('Import réussi ✅ (tes clés API et token GitHub locaux sont conservés)'); nav('famille');
   }catch(e){ alert('Fichier invalide.'); } };
   r.readAsText(f);
 }
