@@ -301,7 +301,7 @@
 
   <!-- ===== ASSIETTES ===== -->
   <div id="view-assiette" class="hidden">
-    <div class="banner" id="boostBanner"></div>
+    <div class="banner" id="boostBanner" style="display:flex;align-items:center;gap:10px;margin-bottom:12px"></div>
     <div class="card">
       <h2>🍽️ Mes assiettes</h2>
       <div class="banner" id="todayBanner" style="margin-bottom:10px"></div>
@@ -313,14 +313,6 @@
       <div id="bilanBox"></div>
     </div>
     <div id="mealsLog"></div>
-    <div class="card">
-      <h2>📣 Booster ma motivation</h2>
-      <div class="phase-toggle">
-        <div class="pill bulk sel" onclick="newBoost()">💪 Un message maintenant</div>
-        <div class="pill" onclick="askNotif()">🔔 Activer les notifications navigateur</div>
-      </div>
-      <div class="note">Un message de motivation s'affiche à chaque ouverture de l'onglet Assiettes. Avec les notifications activées, l'appli essaie de t'envoyer un boost même quand l'onglet est ouvert en arrière-plan.</div>
-    </div>
   </div>
 
   <!-- ===== STOCK ===== -->
@@ -483,7 +475,7 @@ function nav(view){
   if(view==='prog'){ renderProgram(); renderJournal(); }
   if(view==='seance') renderSeance();
   if(view==='diet'){ renderDiet(); renderShopping(); }
-  if(view==='assiette'){ boost(); renderAssiette(); }
+  if(view==='assiette'){ renderAssiette(); }
   if(view==='suivi'){ renderWeightChart(); renderWeightTable(); renderMacroWeek(); renderProgPhotos(); }
   if(view==='stock'){ renderStock(); }
   if(view==='famille'){ renderFamily(); }
@@ -707,8 +699,9 @@ function showTuto(name){
 }
 
 /* ================= versions ================= */
-const APP_VERSION="2.3";
+const APP_VERSION="2.4";
 const VERSIONS=[
+ {v:"2.4",d:"27 déc. 2026",t:"Coach Rock nutritionniste",x:["Coach Rock encourage l'assiduité au régime automatiquement dans Assiettes (messages adaptés à tes apports du jour)","Rubrique Booster ma motivation retirée","Correction du fichier cassé publié brièvement (aucun bouton ne répondait)"]},
  {v:"2.3",d:"27 déc. 2026",t:"Assiettes refondues",x:["Date du jour affichée en premier dans Assiettes","Liste des repas : petit-déjeuner, déjeuner, goûter, dîner, collation","Saisie manuelle OU photo, apports calculés automatiquement dans tous les cas","Analyse IA automatique dès la photo (aliments, macros, vitamines)","Suivi des vitamines 🌿 par repas et sur la journée"]},
  {v:"2.2",d:"27 déc. 2026",t:"Coach Rock guide",x:["Boutons Coach Rock (avec son portrait) dans le Journal des versions : explication des nouveautés et visite guidée de l'appli","Liste des fonctionnalités de l'appli dans Réglages","Coach Rock répond aux questions sur les versions et fonctionnalités"]},
  {v:"2.1",d:"27 déc. 2026",t:"Suivi des versions",x:["Journal des versions consultable dans Réglages","Changement : Journal en tête des Réglages, encart logo retiré, onglet Compléments sur une seule ligne"]},
@@ -1149,7 +1142,31 @@ function renderAssiette(){
       <div class="note">Décris simplement ton plat (« poulet riz courgettes ») et clique 🧮 Estimer ou ➕ Ajouter : protéines, glucides, lipides et score vitamines 🌿 sont calculés automatiquement à partir de la base. Avec ta clé Mistral, la photo est analysée seule par l'IA.</div>
     </div>`;
   }).join('');
+  rockDietCoach();
   save();
+}
+function rockDietCoach(){
+  const box=document.getElementById('boostBanner'); if(!box) return;
+  const p=P(); if(!p||!p.profile) return;
+  const tg=targetsFor(), tot=dayTotals();
+  let v=0; MEALS.forEach(([k])=>(foodLog()[k]||[]).forEach(e=>v+=vitOfE(e)));
+  const h=new Date().getHours();
+  const pick=a=>a[Math.floor(Math.random()*a.length)];
+  let msg;
+  if(tot.kcal===0){
+    msg=h<11?pick(["Le petit-déjeuner, c'est l'essence de la journée : protéines + complexes, et on décolle ! 🍳","Rien dans l'assiette ce matin ? On ne saute pas le carburant, champion !"])
+      :h<17?pick(["Midi, c'est LA séance nutrition : protéines, légumes, féculents. Remplis ton assiette ! 🥗","Pas encore noté ton déjeuner ? Un repas non compté, c'est un repas non maîtrisé !"])
+      :pick(["Ce soir : légumes + protéines, et on note tout. La discipline, ça ne dort jamais ! 🌙","Dîner équilibré = récupération au top. Montre-moi cette assiette !"]);
+  }else if(Math.round(tot.p)<tg.prot*0.55){
+    msg=`Protéines en retard : ${Math.round(tot.p)}/${tg.prot} g. Il me reste de la whey ou du blanc de poulet dans les options, champion, comble ce gap ! 💪`;
+  }else if(v<5){
+    msg=`Score vitamines un peu faible (${v}/10) : ajoute des fruits ou des légumes à ton prochain repas, ton corps te dira merci ! 🌿`;
+  }else if(tot.kcal>tg.kcal*1.08&&!foodLog().cheat){
+    msg=`On dépasse un peu les calories (${tot.kcal}/${tg.kcal}). Ce soir : soupe + protéines, et une marche digestive ! On garde le cap ! 🔥`;
+  }else{
+    msg=pick([`En bonne voie : ${tot.kcal} kcal, ${Math.round(tot.p)}/${tg.prot} g de protéines, ${v} 🌿. Voilà la régularité dont je parle ! IT'S GLOTIN TIME ! 💪`,`Beau travail aujourd'hui : ${tot.kcal} kcal bien réparties. La discipline de tous les jours, c'est ça la transformation ! 🔥`,`${Math.round(tot.p)} g de protéines déjà atteintes, respect ! Termine la journée aussi proprement ! 🏆`]);
+  }
+  box.innerHTML=`${rockAva('width="44" height="44" style="flex:none"')}<div style="font-size:.9rem"><b>Coach Rock :</b> ${msg}</div>`;
 }
 function quickMeal(){
   const key=quickAdd.value; if(!key) return;
