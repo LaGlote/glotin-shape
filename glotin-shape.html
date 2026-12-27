@@ -885,7 +885,7 @@ function showTuto(name){
 }
 
 /* ================= versions ================= */
-const APP_VERSION="4.8";
+const APP_VERSION="4.9";
 
 function _jsErrLog(txt){ try{ S.jsErrLog=(S.jsErrLog||[]).slice(-9); S.jsErrLog.push(txt); save(); }catch(e){} }
 function _jsErrShow(msg){ var b=document.getElementById("jsErr"); if(!b){ b=document.createElement("div"); b.id="jsErr"; b.style.cssText="position:fixed;bottom:70px;left:10px;right:10px;background:#e5484d;color:#fff;padding:10px;border-radius:12px;z-index:99999;font-size:.8rem"; document.body.appendChild(b);} b.textContent="Erreur JS: "+msg+" — v"+APP_VERSION; }
@@ -903,7 +903,8 @@ if(typeof window!=="undefined"){
   });
 }
 const VERSIONS=[
-           {v:"4.8",d:"27 déc. 2026",t:"Coach Rock veille sur tes mises à jour",x:["Coach Rock interroge ton repo GitHub à chaque ouverture : si une mise à jour est en ligne, il te la propose (oui = rechargement immédiat, non = il reproposera à la prochaine ouverture)","Bouton Vérifier les mises à jour dans Réglages, compteur anti-cache intégré au rechargement","Le champ Token affiche désormais Déjà enregistré : ton token ne disparaît pas, il était juste masqué pour ta sécurité","Balises anti-cache ajoutées : le signet charge plus vite la nouvelle version"]},
+            {v:"4.9",d:"27 déc. 2026",t:"Vérification des mises à jour fiable",x:["La vérification ne suppose plus que le fichier s appelle index.html : Coach Rock lit la liste des fichiers du repo et trouve le HTML tout seul (index.html en priorité)","Erreur explicite avec le code GitHub et un rappel de l orthographe attendue (ex : laglote/glotin-shape)","Message de succès précise le nom du fichier vérifié"]},
+{v:"4.8",d:"27 déc. 2026",t:"Coach Rock veille sur tes mises à jour",x:["Coach Rock interroge ton repo GitHub à chaque ouverture : si une mise à jour est en ligne, il te la propose (oui = rechargement immédiat, non = il reproposera à la prochaine ouverture)","Bouton Vérifier les mises à jour dans Réglages, compteur anti-cache intégré au rechargement","Le champ Token affiche désormais Déjà enregistré : ton token ne disparaît pas, il était juste masqué pour ta sécurité","Balises anti-cache ajoutées : le signet charge plus vite la nouvelle version"]},
 {v:"4.7",d:"27 déc. 2026",t:"Compléments lisibles sur iPhone",x:["Tableau du stock redimensionné pour l écran iPhone : en-têtes raccourcis (Compl., Marque, Reste, Dose, Pérem., Statut)","Police et marges resserrées, retour à la ligne autorisé : plus aucune colonne coupée sur les bords","Colonne Actions allégée (icône seule)"]},
 {v:"4.6",d:"27 déc. 2026",t:"Clés protégées à l import",x:["Correction : importer une sauvegarde n efface plus ta clé API Mistral ni ton token GitHub enregistrés sur l appareil","Les clés restent strictement locales : jamais dans les fichiers de sauvegarde, jamais effacées par un import"]},
 {v:"4.5",d:"27 déc. 2026",t:"Le vrai coupable du 409 démasqué",x:["Correction : GitHub refusait la sauvegarde car elle contenait des secrets (clé Mistral, token). Les secrets sont désormais automatiquement exclus du fichier de sauvegarde","Les clés restent protégées dans ton iPhone : elles ne quittent jamais l appareil","La sauvegarde contient tout le reste : profils, séances, assiettes, pesées, préférences"]},
@@ -2192,23 +2193,26 @@ try{ phaseSwitchNotice(); }catch(e){}
 try{ if(S.gh&&S.gh.repo&&S.gh.token&&(!S.gh.last||daysBetween(S.gh.last,today())>=1)) ghBackup(true); }catch(e){}
 async function checkUpdate(manual){
   const repo=(S.gh&&S.gh.repo)||"laglote/glotin-shape";
-  for(const br of ["main","master"]){
-    try{
-      const r=await fetch("https://raw.githubusercontent.com/"+repo+"/"+br+"/index.html?nc="+Date.now(),{cache:"no-store"});
-      if(!r.ok) continue;
-      const t=await r.text();
-      const m=t.match(/APP_VERSION="([0-9.]+)"/); if(!m) continue;
-      const remote=m[1];
-      if(remote!==APP_VERSION){
-        if(confirm("Coach Rock : une mise à jour est dispo sur GitHub !\n\nTa version : v"+APP_VERSION+" | En ligne : v"+remote+"\n\nMettre à jour maintenant ? (recommandé)")){
-          location.href=location.pathname.split("?")[0]+"?v="+remote+"."+Date.now();
-        }else{ if(manual) alert("OK, Coach Rock reproposera la mise à jour à la prochaine ouverture ! 💪"); }
-        return remote;
-      }else{ if(manual) alert("✅ Tu es à jour : v"+APP_VERSION+" ! Aucune mise à jour en ligne, champion."); return remote; }
-      break;
-    }catch(e){ if(manual){ alert("Impossible de joindre GitHub : "+e.message); return null; } }
-  }
-  if(manual) alert("Impossible de lire le repo "+repo+" (branches main/master introuvables ou pas de réseau).");
+  try{
+    const hdr={"Accept":"application/vnd.github+json"};
+    if(S.gh&&S.gh.token) hdr["Authorization"]="Bearer "+S.gh.token;
+    const rl=await fetch("https://api.github.com/repos/"+repo+"/contents/",{headers:hdr,cache:"no-store"});
+    if(!rl.ok){ if(manual) alert("Impossible de lire le repo "+repo+" (code "+rl.status+").\nVérifie l orthographe exacte : propriétaire/nom (ex : laglote/glotin-shape)."); return null; }
+    const files=await rl.json();
+    const f=(Array.isArray(files)?files:[]).find(x=>x.name==="index.html")||(Array.isArray(files)?files:[]).find(x=>/\.html$/i.test(x.name||""));
+    if(!f){ if(manual) alert("Aucun fichier HTML trouvé à la racine du repo "+repo+"."); return null; }
+    const r=await fetch(f.download_url+"?nc="+Date.now(),{cache:"no-store"});
+    const t=await r.text();
+    const m=t.match(/APP_VERSION="([0-9.]+)"/);
+    if(!m){ if(manual) alert("Le fichier "+f.name+" ne contient pas de numéro de version."); return null; }
+    const remote=m[1];
+    if(remote!==APP_VERSION){
+      if(confirm("Coach Rock : une mise à jour est dispo sur GitHub !\n\nTa version : v"+APP_VERSION+" | En ligne : v"+remote+"\n\nMettre à jour maintenant ? (recommandé)")){
+        location.href=location.pathname.split("?")[0]+"?v="+remote+"."+Date.now();
+      }else{ if(manual) alert("OK, Coach Rock reproposera la mise à jour à la prochaine ouverture ! 💪"); }
+      return remote;
+    }else{ if(manual) alert("✅ Tu es à jour : v"+APP_VERSION+" (fichier "+f.name+") ! Aucune mise à jour en ligne, champion."); return remote; }
+  }catch(e){ if(manual) alert("Impossible de joindre GitHub : "+e.message+"\nVérifie ton réseau et l orthographe du repo."); }
   return null;
 }
 try{ setTimeout(function(){ checkUpdate(false); },1500); }catch(e){}
