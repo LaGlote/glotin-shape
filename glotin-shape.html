@@ -21,7 +21,8 @@
   *{box-sizing:border-box;margin:0;padding:0;}
   body{background:linear-gradient(160deg,var(--bg),var(--bg2));min-height:100vh;padding:16px;
     padding-left:max(16px,env(safe-area-inset-left));padding-right:max(16px,env(safe-area-inset-right));
-    padding-top:max(16px,env(safe-area-inset-top));padding-bottom:max(16px,env(safe-area-inset-bottom));}
+    padding-top:max(16px,env(safe-area-inset-top));padding-bottom:max(16px,env(safe-area-inset-bottom));
+    max-width:100%;overflow-x:hidden;}
   a{color:var(--sky);}
   .wrap{max-width:1000px;margin:0 auto;}
   header{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:14px;}
@@ -30,7 +31,7 @@
   .spacer{flex:1;}
   select.top,input.top{width:auto;background:var(--card2);color:var(--txt);border:1px solid var(--line);border-radius:10px;padding:8px 10px;font-size:.9rem;}
   .icon-btn{background:var(--card2);border:1px solid var(--line);border-radius:10px;padding:8px 12px;cursor:pointer;font-size:1rem;}
-  .tabs{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:16px;}
+  .tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-bottom:16px;width:100%;min-width:0;}
   .tab{text-align:center;}
   #headerLogo{display:inline-flex;vertical-align:middle;margin-left:6px;color:var(--accent);}
   .tab{background:var(--card);color:var(--muted);border:1px solid var(--line);padding:9px 14px;border-radius:12px;cursor:pointer;font-weight:600;font-size:.88rem;transition:.2s;}
@@ -95,11 +96,13 @@
     display:flex;align-items:center;justify-content:center;}
   #rockFab .pulse{position:absolute;inset:-3px;border-radius:50%;border:3px solid var(--accent);animation:pulse 2s infinite;}
   #tutoModal{position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:200;display:flex;align-items:center;justify-content:center;padding:16px;}
+  #tutoModal.hidden{display:none;}
   #tutoModal .tbox{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:18px;max-width:520px;width:100%;max-height:85vh;overflow-y:auto;}
   .tbox ul{margin:6px 0 12px 18px;line-height:1.7;font-size:.9rem}
   .tbox a{color:var(--accent2);font-weight:bold}
   .water-btn{width:44px;height:44px;font-size:1.3rem}
-  @media (max-width:640px){ .tab{font-size:.78rem;padding:9px 6px} .fam-member{flex-direction:column;gap:6px} }
+  @media (max-width:640px){ .tab{font-size:.78rem;padding:9px 4px;line-height:1.25;overflow-wrap:anywhere} .fam-member{flex-direction:column;gap:6px} header h1{font-size:1.3rem} }
+  @media (max-width:380px){ .tab{font-size:.72rem} }
   body:not(.light) .rock-img{filter:invert(1);}
   .rock-img{object-fit:contain;}
   @keyframes pulse{0%{transform:scale(1);opacity:.8}100%{transform:scale(1.35);opacity:0}}
@@ -156,11 +159,11 @@
       <h2>Qui es-tu ?</h2>
       <div class="row">
         <div><label>Nom / prénom</label><input id="qName" placeholder="Ex : Jérôme"/></div>
-        <div><label>Âge</label><input id="qAge" type="number" placeholder="Ex : 42"/></div>
+        <div><label>Âge</label><input id="qAge" type="number" inputmode="numeric" placeholder="Ex : 42"/></div>
       </div>
       <div class="row">
-        <div><label>Poids (kg)</label><input id="qWeight" type="number" placeholder="Ex : 78"/></div>
-        <div><label>Taille (cm)</label><input id="qHeight" type="number" placeholder="Ex : 178"/></div>
+        <div><label>Poids (kg)</label><input id="qWeight" type="number" inputmode="decimal" placeholder="Ex : 78"/></div>
+        <div><label>Taille (cm)</label><input id="qHeight" type="number" inputmode="numeric" placeholder="Ex : 178"/></div>
       </div>
       <label>Sexe</label>
       <select id="qSex"><option value="h">Homme</option><option value="f">Femme</option></select>
@@ -273,8 +276,8 @@
       <h2>⚖️ Historique de poids</h2>
       <div id="weightChart"></div>
       <div class="row" style="margin-top:14px">
-        <div><label>Nouveau relevé (kg)</label><input id="wVal" type="number" step="0.1" placeholder="Ex : 78.4"/></div>
-        <div><label>Tour de taille (cm, optionnel)</label><input id="wWaist" type="number" placeholder="Ex : 84"/></div>
+        <div><label>Nouveau relevé (kg)</label><input id="wVal" type="number" inputmode="decimal" step="0.1" placeholder="Ex : 78.4"/></div>
+        <div><label>Tour de taille (cm, optionnel)</label><input id="wWaist" type="number" inputmode="numeric" placeholder="Ex : 84"/></div>
       </div>
       <button class="btn" onclick="addWeight()">➕ Ajouter le relevé d'aujourd'hui</button>
       <table style="margin-top:14px"><tbody id="weightTable"></tbody></table>
@@ -947,6 +950,14 @@ function dayTotals(){
   return t;
 }
 function getWater(){ const p=P(); return (p.water&&p.water[today()])||0; }
+function addDrink(temp){
+  const sel=document.getElementById(temp==='chaude'?'drinkHot':'drinkCold');
+  const log=foodLog(); if(!log.boissons) log.boissons=[];
+  log.boissons.push({n:sel.value,temp});
+  if(temp==='froide'&&sel.value==='Eau') addWater(1);
+  save(); renderAssiette();
+}
+function delDrink(i){ const log=foodLog(); log.boissons.splice(i,1); save(); renderAssiette(); }
 function addWater(d){ const p=P(); if(!p.water) p.water={}; p.water[today()]=Math.max(0,Math.min(12,getWater()+d)); save(); renderAssiette(); }
 function toggleCheat(){ const log=foodLog(); log.cheat=!log.cheat; save(); renderAssiette(); }
 function renderBilan(tg,tot){
@@ -983,11 +994,22 @@ function renderBilan(tg,tot){
       <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px">
         <button class="chip" onclick="rockSay('J\'ai une fringale !',true);rockReply('fringale')">🍫 J'ai une fringale !</button>
         <button class="chip" onclick="toggleCheat()">${log.cheat?'✅ Repas plaisir consommé 🎂':'🎂 Marquer un repas plaisir'}</button>
+        <button class="chip sel" onclick="analyzeDay()">🤖 Analyser la journée</button>
       </div>
       <div style="display:flex;align-items:center;gap:10px;margin-top:12px;border-top:1px solid var(--border);padding-top:10px">
         <span style="font-size:.9rem">💧 Hydratation : <b>${getWater()}/8</b> verres</span>
         <button class="chip water-btn" onclick="addWater(1)">＋</button>
         <button class="chip water-btn" onclick="addWater(-1)">－</button>
+      </div>
+      <div style="margin-top:12px;border-top:1px solid var(--border);padding-top:10px">
+        <span style="font-size:.9rem">☕🥤 Boissons de la journée</span>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end;margin-top:8px">
+          <div><label>Chaudes</label><select id="drinkHot"><option value="Café">Café</option><option value="Thé">Thé</option><option value="Tisane">Tisane</option><option value="Chocolat chaud">Chocolat chaud</option></select></div>
+          <button class="chip" onclick="addDrink('chaude')">☕ +1</button>
+          <div><label>Froides</label><select id="drinkCold"><option value="Eau">Eau</option><option value="Eau pétillante">Eau pétillante</option><option value="Soda">Soda</option><option value="Jus de fruits">Jus de fruits</option><option value="Lait">Lait</option><option value="Boisson protéinée">Boisson protéinée</option></select></div>
+          <button class="chip" onclick="addDrink('froide')">🥤 +1</button>
+        </div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">${(log.boissons||[]).map((b,i)=>`<span class="chip" style="padding:3px 10px;font-size:.78rem">${b.temp==='chaude'?'☕':'🥤'} ${b.n} <button onclick="delDrink(${i})" style="background:none;border:none;color:var(--muted);cursor:pointer;padding:0 0 0 3px">✕</button></span>`).join('')||'<i style="color:var(--muted);font-size:.8rem">Aucune boisson notée aujourd\'hui.</i>'}</div>
       </div>
     </div>`;
 }
@@ -1011,7 +1033,7 @@ function renderAssiette(){
   const log=foodLog();
   document.getElementById('mealsLog').innerHTML=MEALS.map(([key,label])=>{
     const entries=log[key]||[];
-    const rows=entries.map((e,i)=>`<tr><td>${e.name}</td><td>${e.p} g</td><td>${e.g} g</td><td>${e.l} g</td><td>${entryKcal(e)} kcal</td>
+    const rows=entries.map((e,i)=>`<tr><td>${e.sub?`<i style="color:var(--accent2);font-style:normal;font-size:.72rem;margin-right:4px">${e.sub} ·</i> `:''}${e.name}</td><td>${e.p} g</td><td>${e.g} g</td><td>${e.l} g</td><td>${entryKcal(e)} kcal</td>
       <td><button class="chip" style="padding:3px 10px" onclick="delFood('${key}',${i})">🗑</button></td></tr>`).join('');
     const photo=log[key+'_photo']?`<img src="${log[key+'_photo']}" alt="assiette" style="max-width:200px;border-radius:10px;margin-top:8px"/>`+
       (log[key+'_photo']?`<button class="chip" style="margin-top:8px" onclick="aiAnalyze('${key}')">🤖 Analyser la photo avec l'IA</button>`:''):'';
@@ -1021,13 +1043,15 @@ function renderAssiette(){
       ${photo}
       <div class="row" style="margin-top:12px">
         <div><label>Plat (saisie manuelle)</label><input id="f${key}" placeholder="Ex : poulet riz courgettes"/></div>
+        ${(key==='dejeuner'||key==='diner')?'<div><label>Type</label><select id="sub'+key+'"><option value="Plat">Plat</option><option value="Entrée">Entrée</option><option value="Dessert">Dessert</option></select></div>':''}
         <div class="row3" style="grid-template-columns:1fr 1fr 1fr">
-          <div><label>P (g)</label><input id="fp${key}" type="number" placeholder="35"/></div>
-          <div><label>G (g)</label><input id="fg${key}" type="number" placeholder="60"/></div>
-          <div><label>L (g)</label><input id="fl${key}" type="number" placeholder="12"/></div>
+          <div><label>P (g)</label><input id="fp${key}" type="number" inputmode="decimal" placeholder="35"/></div>
+          <div><label>G (g)</label><input id="fg${key}" type="number" inputmode="decimal" placeholder="60"/></div>
+          <div><label>L (g)</label><input id="fl${key}" type="number" inputmode="decimal" placeholder="12"/></div>
         </div>
       </div>
       <div class="row" style="margin-top:8px">
+        <div><label>🔄 Un plat déjà mangé ?</label><select id="dishRecall${key}" onchange="recallDish('${key}',this)"><option value="">— rappeler un plat enregistré —</option>${dishOptions()}</select></div>
         <div><label>📷 Photographier mon assiette</label><input type="file" accept="image/*" onchange="photoMeal('${key}',this)"/></div>
         <div style="align-self:end;display:flex;gap:6px"><button class="chip sel" style="padding:8px 12px" onclick="autoEstimate('${key}')">🧮 Estimer</button><button class="btn ghost" style="margin-top:0;width:auto" onclick="addFood('${key}')">➕ Ajouter</button></div>
       </div>
@@ -1073,6 +1097,21 @@ function autoEstimate(key){
   document.getElementById('fl'+key).value=Math.round(est.l);
   alert('Macros estimées pour : '+est.items.join(', ')+'\nTu peux ajuster avant d\'ajouter !');
 }
+function dishOptions(){
+  const d=S.dishes||{};
+  return Object.values(d).sort((a,b)=>b.n-a.n).slice(0,25)
+    .map(x=>`<option value="${encodeURIComponent(JSON.stringify(x))}">${x.name} (P${x.p}·G${x.g}·L${x.l}) — mangé ${x.n}×</option>`).join('');
+}
+function recallDish(key,sel){
+  if(!sel.value) return;
+  const x=JSON.parse(decodeURIComponent(sel.value));
+  const log=foodLog(); if(!log[key]) log[key]=[];
+  const subEl=document.getElementById('sub'+key);
+  log[key].push({name:x.name,p:x.p,g:x.g,l:x.l,sub:subEl?subEl.value:null});
+  S.dishes[normTxt(x.name).slice(0,50)].n++;
+  save(); renderAssiette(); sel.value='';
+  boost('bravo');
+}
 function addFood(key){
   let name=document.getElementById('f'+key).value.trim();
   let p=+document.getElementById('fp'+key).value||0;
@@ -1085,8 +1124,15 @@ function addFood(key){
       name+=' (macros estimées auto : '+est.items.join(', ')+')'; }
     else return alert('Décris les aliments du plat (ex : poulet riz courgettes) pour une estimation automatique, ou saisis les macros à la main.');
   }
+  const subEl=document.getElementById('sub'+key);
+  const sub=subEl?subEl.value:null;
   const log=foodLog(); if(!log[key]) log[key]=[];
-  log[key].push({name,p,g,l});
+  log[key].push({name,p,g,l,sub});
+  if(p>0||g>0||l>0){ // memoire des plats
+    if(!S.dishes) S.dishes={};
+    const k=normTxt(name).slice(0,50);
+    S.dishes[k]={name,p,g,l,n:(S.dishes[k]?S.dishes[k].n+1:1)};
+  }
   ['f','fp','fg','fl'].forEach(pre=>document.getElementById(pre+key).value='');
   save(); renderAssiette();
   boost('bravo');
@@ -1281,6 +1327,41 @@ function rockContext(){
   if(tot.kcal>0) ctx+=` Aujourd'hui: ${Math.round(tot.p)}g prot / ${Math.round(tot.g)}g gluc / ${Math.round(tot.l)}g lip, ${tot.kcal} kcal sur ${tg.kcal} kcal cibles.`;
   ctx+=` Régularité: ${streak()} jours d'affilée.`;
   return ctx;
+}
+function dayContext(){
+  const p=P(); if(!p||!p.profile) return null;
+  const tg=targetsFor(), tot=dayTotals(), log=foodLog();
+  const boissons=(log.boissons||[]).map(b=>b.n).join(', ')||'aucune';
+  const seancesSem=p.journal.filter(j=>daysBetween(j.date,today())<=7).length;
+  return `Membre: ${p.name}. Objectif: ${p.profile.goal}. Phase: ${currentPhase()==='masse'?'prise de masse':'sèche'}. `+
+  `Aujourd'hui: ${tot.kcal} kcal (objectif ${tg.kcal}), protéines ${Math.round(tot.p)}/${tg.prot} g, glucides ${Math.round(tot.g)}/${tg.gluc} g, lipides ${Math.round(tot.l)}/${tg.lip} g. `+
+  `Eau: ${getWater()} verres. Boissons: ${boissons}. Repas plaisir: ${log.cheat?'oui':'non'}. `+
+  `Séances ces 7 derniers jours: ${seancesSem} (objectif ${p.profile.days}/sem). Régularité: ${streak()} jours d'affilée.`;
+}
+async function analyzeDay(){
+  const ctx=dayContext();
+  if(!ctx) return alert('Remplis d\u0027abord ton questionnaire !');
+  document.getElementById('rockPanel').classList.remove('hidden'); rockInit=true; renderChips();
+  rockSay('📋 Analyse de ta journée en cours... 🤔');
+  if(S.mistralKey){
+    try{
+      const ai=await rockAI(`Voici mon bilan complet du jour, donne-moi ton verdict : ${ctx}. Termine par une consigne concrète pour ce soir ou demain.`);
+      if(ai){ rockChat.lastChild.remove(); rockSay(ai); return; }
+    }catch(e){}
+  }
+  // verdict classique (sans IA)
+  rockChat.lastChild.remove();
+  rockReply('mes protéines aujourd\'hui');
+}
+function rockOnboard(){
+  const p=P(); if(!p||p.onboarded) return;
+  p.onboarded=true; save();
+  document.getElementById('rockPanel').classList.remove('hidden');
+  rockInit=true;
+  rockSay(`Yo ${p.name ? p.name : ''} ! 👋 Je suis Coach Rock, ton coach personnel. Ici, on s'entraîne, on mange bien et on tient la ligne... ENSEMBLE. Et quand je dis la ligne, je parle de celle du badge de régularité 🔥`);
+  rockSay(`Pour commencer : ouvre l'onglet 📋 Profil (en haut à droite), remplis le questionnaire en 2 minutes, et je te construis ton programme ET tes calories sur mesure. Ensuite, photographie ta première assiette dans 🍽️ Assiettes : le bilan se fait tout seul !`);
+  rockSay(`Une question, une fringale, un doute sur un exercice ? Appuie sur ma tête en bas à droite. IT'S GLOTIN TIME ! 💪`);
+  renderChips();
 }
 async function rockAI(question,photo){
   if(!S.mistralKey) return null;
@@ -1505,6 +1586,7 @@ renderMembers();
 applyLogo();
 try{ document.getElementById('rockFabAva').innerHTML=rockAva('width="52" height="52"'); }catch(e){}
 try{ rockNag(); }catch(e){}
+try{ rockOnboard(); }catch(e){}
 if(S.current&&P()){ fillQuiz(); boost(); } else if(S.members.length===0){
   // première visite : on crée Jérôme pour démarrer
   S.members.push({name:'Jérôme',profile:null,stock:[],weights:[],journal:[],phaseOverride:null});
