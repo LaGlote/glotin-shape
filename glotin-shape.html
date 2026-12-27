@@ -385,8 +385,8 @@
       <h2>📜 Journal des versions</h2>
       <p style="font-size:.88rem;color:var(--muted);margin-bottom:10px">Version actuelle : <b id="appVersion"></b>. Voici l'évolution de l'appli :</p>
       <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px">
-        <button class="btn ghost" style="margin-top:0" onclick="rockExplainApp('versions')">🗿 Coach m'explique les nouveautés</button>
-        <button class="btn ghost" style="margin-top:0" onclick="rockExplainApp('features')">🗿 Coach me guide dans l'appli</button>
+        <button class="btn ghost" style="margin-top:0;display:inline-flex;align-items:center;gap:8px" onclick="rockExplainApp('versions')"><span id="avaVersions"></span>Coach Rock m'explique les nouveautés</button>
+        <button class="btn ghost" style="margin-top:0;display:inline-flex;align-items:center;gap:8px" onclick="rockExplainApp('features')"><span id="avaFeatures"></span>Coach Rock me guide dans l'appli</button>
       </div>
       <div id="changelog" style="font-size:.86rem"></div>
     </div>
@@ -426,7 +426,7 @@
   </div>
   <div id="rockPanel" class="hidden">
   <div id="rockHead">
-<span id="rockHeadAva"></span>
+<span id="rockHeadAva" style="cursor:pointer" title="Fermer" onclick="toggleRock()"></span>
     <div><b>Coach Rock</b><div class="sub">Ton coach perso, la version Glotin de Dwayne</div></div>
   </div>
   <div id="rockChat"></div>
@@ -452,7 +452,6 @@ function toggleTheme(){
   document.body.classList.toggle('light');
   S.theme=document.body.classList.contains('light')?'light':'dark';
   save(); renderCharts(); applyLogo();
-renderChangelog();
 }
 
 /* ================= membres ================= */
@@ -709,7 +708,7 @@ function showTuto(name){
 /* ================= versions ================= */
 const APP_VERSION="2.2";
 const VERSIONS=[
- {v:"2.2",d:"27 déc. 2026",t:"Coach Rock guide",x:["Boutons Coach Rock dans le Journal des versions : explication des nouveautés et visite guidée de l'appli","Liste des fonctionnalités de l'appli dans Réglages","Coach Rock répond aux questions sur les versions et fonctionnalités"]},
+ {v:"2.2",d:"27 déc. 2026",t:"Coach Rock guide",x:["Boutons Coach Rock (avec son portrait) dans le Journal des versions : explication des nouveautés et visite guidée de l'appli","Liste des fonctionnalités de l'appli dans Réglages","Coach Rock répond aux questions sur les versions et fonctionnalités"]},
  {v:"2.1",d:"27 déc. 2026",t:"Suivi des versions",x:["Journal des versions consultable dans Réglages","Changement : Journal en tête des Réglages, encart logo retiré, onglet Compléments sur une seule ligne"]},
  {v:"2.0",d:"27 déc. 2026",t:"Esprit famille",x:["Badges (8 par membre) dans l'onglet Famille","Glotin du mois : le membre le plus actif 👑","Récap Famille Coach Rock, copiable pour WhatsApp","Historique des charges dans chaque fiche tuto","Minuteur de repos automatique + vibration iPhone","Icône iPhone alternative Coach Rock"]},
  {v:"1.4",d:"27 déc. 2026",t:"Réglages fins",x:["Suivi des macros sur la semaine","Photos de progression","Correction du blocage des boutons (fiche tuto)","Compatibilité iPhone améliorée (onglets, photos)"]},
@@ -730,6 +729,10 @@ const FEATURES=[
  {t:"🗿 Coach Rock (bouton flottant)",x:["Chat motivation, conseils nutrition et entraînement","Réponses contextuelles selon l'onglet","Mode IA en langage naturel si clé configurée"]}
 ];
 function renderChangelog(){
+  try{
+    document.getElementById("avaVersions").innerHTML=rockAva('width="30" height="30" style="flex:none"');
+    document.getElementById("avaFeatures").innerHTML=rockAva('width="30" height="30" style="flex:none"');
+  }catch(e){}
   const el=document.getElementById("appVersion");
   if(el) el.textContent="v"+APP_VERSION;
   const box=document.getElementById("changelog");
@@ -1724,6 +1727,7 @@ function renderLogoGallery(){
 function refreshAll(){ fillQuiz(); }
 renderMembers();
 applyLogo();
+renderChangelog();
 try{ document.getElementById('rockFabAva').innerHTML=rockAva('width="52" height="52"'); }catch(e){}
 try{ rockNag(); }catch(e){}
 try{ rockOnboard(); }catch(e){}
