@@ -13,11 +13,14 @@
 <link rel="manifest" href="glotin.webmanifest" />
 <style>
   :root{
+    color-scheme:dark;
     --bg:#0f172a; --bg2:#1e293b; --card:#1e293b; --card2:#334155; --line:#475569;
     --accent:#22c55e; --accent2:#f59e0b; --txt:#f1f5f9; --muted:#94a3b8; --danger:#ef4444; --sky:#38bdf8;
     font-family:Inter,system-ui,-apple-system,sans-serif; color:var(--txt);
   }
-  body.light{--bg:#f1f5f9;--bg2:#ffffff;--card:#ffffff;--card2:#e2e8f0;--line:#cbd5e1;--txt:#0f172a;--muted:#64748b;}
+  body.light{
+    color-scheme:light;
+    --bg:#f1f5f9;--bg2:#ffffff;--card:#ffffff;--card2:#e2e8f0;--line:#cbd5e1;--txt:#0f172a;--muted:#64748b;}
   *{box-sizing:border-box;margin:0;padding:0;}
   body{background:linear-gradient(160deg,var(--bg),var(--bg2));min-height:100vh;padding:16px;
     padding-left:max(16px,env(safe-area-inset-left));padding-right:max(16px,env(safe-area-inset-right));
@@ -36,7 +39,7 @@
   #headerLogo{display:inline-flex;vertical-align:middle;margin-left:6px;color:var(--accent);}
   .tab{background:var(--card);color:var(--muted);border:1px solid var(--line);padding:9px 14px;border-radius:12px;cursor:pointer;font-weight:600;font-size:.88rem;transition:.2s;}
   .tab.active{background:var(--accent);color:#062f16;border-color:var(--accent);}
-  .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:20px;margin-bottom:14px;}
+  .card{background:var(--card);color:var(--txt);border:1px solid var(--line);border-radius:16px;padding:20px;margin-bottom:14px;}
   .card h2{font-size:1.1rem;margin-bottom:12px;color:var(--accent);}
   label{display:block;margin:12px 0 6px;font-weight:600;font-size:.9rem;}
   input,select{width:100%;background:var(--card2);border:1px solid var(--line);color:var(--txt);border-radius:10px;padding:9px 11px;font-size:.95rem;}
@@ -103,21 +106,22 @@
   .water-btn{width:44px;height:44px;font-size:1.3rem}
   @media (max-width:640px){ .tab{font-size:.78rem;padding:9px 4px;line-height:1.25;overflow-wrap:anywhere} .fam-member{flex-direction:column;gap:6px} header h1{font-size:1.3rem} }
   @media (max-width:380px){ .tab{font-size:.72rem} }
-  body:not(.light) .rock-img{filter:invert(1);}
-  .rock-img{object-fit:contain;}
+  .rock-img{object-fit:cover;border-radius:50%;
+    background:radial-gradient(circle at 35% 28%,#f1f5f9,#cbd5e1);
+    border:2px solid var(--accent2);display:block;filter:contrast(1.12);}
   @keyframes pulse{0%{transform:scale(1);opacity:.8}100%{transform:scale(1.35);opacity:0}}
-  #rockPanel{position:fixed;bottom:86px;right:18px;width:min(360px,92vw);max-height:70vh;z-index:51;
+  #rockPanel{color:var(--txt);position:fixed;bottom:86px;right:18px;width:min(360px,92vw);max-height:70vh;z-index:51;
     background:var(--bg2);border:2px solid var(--accent);border-radius:16px;display:flex;flex-direction:column;
     box-shadow:0 8px 30px #000a;}
   #rockPanel.hidden{display:none;}
-  #rockHead{display:flex;align-items:center;gap:10px;padding:10px 12px;border-bottom:1px solid var(--line);
+  #rockHead{color:var(--txt);display:flex;align-items:center;gap:10px;padding:10px 12px;border-bottom:1px solid var(--line);
     background:linear-gradient(90deg,#22c55e22,#f59e0b22);border-radius:14px 14px 0 0;}
   #rockHead b{color:var(--accent);}
   #rockHead .sub{font-size:.72rem;color:var(--muted);}
   #rockChat{overflow-y:auto;padding:12px;flex:1;min-height:140px;}
   .rmsg{display:flex;gap:8px;margin-bottom:10px;align-items:flex-start;}
-  .rmsg .ava{width:34px;height:34px;flex:none;}
-  .rmsg .bubble{background:var(--card2);border-radius:4px 14px 14px 14px;padding:9px 12px;font-size:.85rem;line-height:1.5;}
+  .rmsg .ava{width:38px;height:38px;flex:none;border-radius:50%;}
+  .rmsg .bubble{background:var(--card2);color:var(--txt);border-radius:4px 14px 14px 14px;padding:9px 12px;font-size:.85rem;line-height:1.5;}
   .rmsg.user{flex-direction:row-reverse;}
   .rmsg.user .bubble{background:var(--accent);color:#062f16;border-radius:14px 4px 14px 14px;}
   #rockChips{display:flex;flex-wrap:wrap;gap:6px;padding:8px 12px;border-top:1px solid var(--line);}
@@ -362,7 +366,10 @@
     <div class="card">
       <h2>👨‍👩‍👧‍👦 La famille Glotin</h2>
       <div id="familyList"></div>
+      <div id="monthStar"></div>
       <button class="btn ghost" onclick="newMember()">➕ Ajouter un membre</button>
+      <button class="btn" onclick="genRecap()">📣 Générer le Récap Famille (à partager)</button>
+      <div id="recapBox" style="margin-top:12px"></div>
       <div class="note">Chaque membre garde son profil, son programme, son suivi et son stock. Les relevés de poids alimentent la vue famille.</div>
     </div>
     <div class="card">
@@ -399,6 +406,11 @@
       <div class="note" id="keyNote"></div>
     </div>
     <div class="card">
+      <h2>📜 Journal des versions</h2>
+      <p style="font-size:.88rem;color:var(--muted);margin-bottom:10px">Version actuelle : <b id="appVersion"></b>. Voici l'évolution de l'appli :</p>
+      <div id="changelog" style="font-size:.86rem"></div>
+    </div>
+    <div class="card">
       <h2>⚠️ Zone sensible</h2>
       <button class="btn warn" onclick="wipeAll()">🗑️ Effacer toutes les données de tous les membres</button>
     </div>
@@ -416,7 +428,7 @@
   <div id="rockPanel" class="hidden">
   <div id="rockHead">
 <span id="rockHeadAva"></span>
-    <div><b>Coach Rock</b> 🪨<div class="sub">Ton coach perso, la version Glotin de Dwayne</div></div>
+    <div><b>Coach Rock</b><div class="sub">Ton coach perso, la version Glotin de Dwayne</div></div>
   </div>
   <div id="rockChat"></div>
   <div id="rockChips"></div>
@@ -441,6 +453,7 @@ function toggleTheme(){
   document.body.classList.toggle('light');
   S.theme=document.body.classList.contains('light')?'light':'dark';
   save(); renderCharts(); applyLogo();
+renderChangelog();
 }
 
 /* ================= membres ================= */
@@ -668,6 +681,17 @@ function findTuto(name){
   const n=normTxt(name);
   return EX_INFO.find(x=>x.k.test(n))||null;
 }
+function tutoHistory(name){
+  const p=P(); if(!p) return '';
+  const key8=normTxt(name).slice(0,8); const hist=[];
+  (p.journal||[]).forEach(j=>{
+    if(!j.exos) return;
+    j.exos.forEach((ex,idx)=>{ if(normTxt(ex).slice(0,8)===key8&&j.loads[idx]) hist.push(fmt(j.date)+' : '+j.loads[idx]); });
+  });
+  if(!hist.length) return '';
+  return `<h3>📈 Ta progression (${hist.length} perf${hist.length>1?'s':''})</h3>
+  <ul>${hist.slice(-6).reverse().map(x=>'<li>'+x+'</li>').join('')}</ul>`;
+}
 function showTuto(name){
   const info=findTuto(name);
   const q=encodeURIComponent((info?info.q:name)+" musculation");
@@ -676,12 +700,30 @@ function showTuto(name){
     <p style="color:var(--muted);font-size:.85rem;margin-bottom:12px">Le guide de Coach Rock : positions, pièges, et comment progresser sans se blesser.</p>
     ${info?`<h3>✅ Les bonnes positions</h3><ul>${info.t.map(x=>'<li>'+x+'</li>').join('')}</ul>
     <h3>⚠️ Les risques à éviter</h3><ul>${info.r.map(x=>'<li>'+x+'</li>').join('')}</ul>`
-    :'<p style="font-size:.9rem">Pas encore de fiche dédiée à cet exercice : applique les fondamentaux (dos neutre, pas d\\u0027élan, amplitude contrôlée) et regarde la vidéo ci-dessous.</p>'}
+    :'<p style="font-size:.9rem">Pas encore de fiche dédiée à cet exercice : applique les fondamentaux (dos neutre, pas d\u0027élan, amplitude contrôlée) et regarde la vidéo ci-dessous.</p>'}
+    ${tutoHistory(name)}
     <a href="https://www.youtube.com/results?search_query=${q}" target="_blank" rel="noopener">🎥 Voir un tuto vidéo sur YouTube</a>
     <div style="margin-top:14px;text-align:right"><button class="btn ghost" style="margin-top:0" onclick="document.getElementById('tutoModal').classList.add('hidden')">Fermer</button></div>`;
   document.getElementById('tutoModal').classList.remove('hidden');
 }
 
+/* ================= versions ================= */
+const APP_VERSION="2.1";
+const VERSIONS=[
+ {v:"2.1",d:"27 déc. 2026",t:"Suivi des versions",x:["Journal des versions consultable dans Réglages"]},
+ {v:"2.0",d:"27 déc. 2026",t:"Esprit famille",x:["Badges (8 par membre) dans l'onglet Famille","Glotin du mois : le membre le plus actif 👑","Récap Famille Coach Rock, copiable pour WhatsApp","Historique des charges dans chaque fiche tuto","Minuteur de repos automatique + vibration iPhone","Icône iPhone alternative Coach Rock"]},
+ {v:"1.4",d:"27 déc. 2026",t:"Réglages fins",x:["Suivi des macros sur la semaine","Photos de progression","Correction du blocage des boutons (fiche tuto)","Compatibilité iPhone améliorée (onglets, photos)"]},
+ {v:"1.3",d:"26 déc. 2026",t:"Coach Rock arrive",x:["Coach Rock : portrait, panneau et réponses personnalisées","Mode IA (clé Mistral) : chat + analyse photo des assiettes"]},
+ {v:"1.2",d:"26 déc. 2026",t:"Sérieux et mesures",x:["Fiches tutos exercices + vidéos YouTube","Détection auto des records (PR, estimation 1RM)","Suivi du poids et export CSV"]},
+ {v:"1.1",d:"26 déc. 2026",t:"Confort",x:["Thème sombre","Minuteur de repos avec bip","Installation iPhone (PWA), 8 onglets en grille"]},
+ {v:"1.0",d:"26 déc. 2026",t:"Fondations",x:["Profils famille, programmes 6 jours Fit 4 Family","Journal de séances, nutrition, bilan quotidien","Sauvegarde locale, export JSON"]}
+];
+function renderChangelog(){
+  const el=document.getElementById("appVersion");
+  if(el) el.textContent="v"+APP_VERSION;
+  const box=document.getElementById("changelog");
+  if(box) box.innerHTML=VERSIONS.map(x=>`<div style="margin-bottom:12px"><b>v${x.v}</b> <span style="color:var(--muted)">· ${x.d} · ${x.t}</span><ul style="margin:4px 0 0 18px">${x.x.map(i=>"<li>"+i+"</li>").join("")}</ul></div>`).join("");
+}
 /* ================= journal de séances ================= */
 function renderPRs(){
   const p=P(); const box=document.getElementById('prBox'); if(!box) return;
@@ -729,7 +771,10 @@ function renderSeance(){
   html+=`</div><button class="btn" onclick="logSeance()">✅ Terminer et enregistrer la séance</button>`;
   document.getElementById('seanceContent').innerHTML=html;
 }
-function markDone(i,v){ const key=document.getElementById('seancePick').value+'-'+i; seance.done[key]=v; }
+function markDone(i,v){
+  const key=document.getElementById('seancePick').value+'-'+i; seance.done[key]=v;
+  if(v&&!timerInt) startRest();
+}
 function logSeance(){
   const p=P(); const pick=document.getElementById('seancePick');
   const days=planDays(p); const d=days[+pick.value];
@@ -761,7 +806,7 @@ function startRest(){
   timerInt=setInterval(()=>{
     t--;
     document.getElementById('timerDisplay').textContent=mmss(t);
-    if(t<=0){ stopRest(); try{const a=new (window.AudioContext||window.webkitAudioContext)();const o=a.createOscillator();o.frequency.value=880;o.connect(a.destination);o.start();o.stop(a.currentTime+0.3);}catch(e){} }
+    if(t<=0){ stopRest(); try{const a=new (window.AudioContext||window.webkitAudioContext)();const o=a.createOscillator();o.frequency.value=880;o.connect(a.destination);o.start();o.stop(a.currentTime+0.3);}catch(e){} if(navigator.vibrate) navigator.vibrate([300,150,300]); }
   },1000);
 }
 function stopRest(){ clearInterval(timerInt); timerInt=null; document.getElementById('timerDisplay').textContent='--:--'; }
@@ -889,7 +934,7 @@ function renderMacroWeek(){
     const x=i*(W/7)+(W/7-bw)/2, h=(d.t.kcal/max)*H;
     const over=d.t.kcal>tg.kcal*1.08, ok=d.t.kcal>=tg.kcal*0.75&&!over;
     svg+=`<rect x="${x}" y="${H-h}" width="${bw}" height="${h}" rx="4" fill="${over?'#ef4444':ok?'#22c55e':'#475569'}"/>`;
-    svg+=`<text x="${x+bw/2}" y="${H+14}" font-size="10" fill="#94a3b8" text-anchor="middle">${d.label}${d.t.kcal>0?(over?' ⚠️':ok?' ✅':''):' ·'}</text>`;
+    svg+=`<text x="${x+bw/2}" y="${H+14}" font-size="10" fill="var(--muted)" text-anchor="middle">${d.label}${d.t.kcal>0?(over?' ⚠️':ok?' ✅':''):' ·'}</text>`;
   });
   svg+='</svg>';
   document.getElementById('macroWeek').innerHTML=svg+`<div style="font-size:.85rem;color:var(--muted);margin-top:6px">Calories du jour : ${days.map(d=>Math.round(d.t.kcal)).join(' · ')} — objectif ${tg.kcal} kcal</div>`;
@@ -1259,6 +1304,64 @@ function confirmOrder(){
 function cancelOrder(){ pendingOrder=null; orderCard.classList.add('hidden'); }
 
 /* ================= famille ================= */
+function foodDays(m){ return Object.keys(m.foodLog||{}).filter(d=>MEALS.some(([k])=>(m.foodLog[d][k]||[]).length)); }
+function photosCount(m){ return Object.values(m.foodLog||{}).filter(day=>Object.keys(day).some(k=>k.endsWith('_photo')&&day[k])).length; }
+function badgesOf(m){
+  const j=(m.journal||[]).length, prs=Object.keys(m.prs||{}).length;
+  const diet=foodDays(m).length;
+  return [
+    {i:'🥊',l:'Première séance',ok:j>=1},
+    {i:'💪',l:'10 séances',ok:j>=10},
+    {i:'🏆',l:'Premier record',ok:prs>=1},
+    {i:'🏅',l:'5 records',ok:prs>=5},
+    {i:'⚖️',l:'Premier relevé poids',ok:(m.weights||[]).length>=1},
+    {i:'📸',l:"Première photo d'assiette",ok:photosCount(m)>=1},
+    {i:'🥗',l:'10 assiettes journalisées',ok:diet>=10},
+    {i:'🎯',l:'Objectif hebdo atteint',ok:!!m.profile&&weeksSeances(m)>=m.profile.days}
+  ];
+}
+function badgeLine(m){
+  const b=badgesOf(m), ok=b.filter(x=>x.ok);
+  return `<div style="margin-top:6px;font-size:.8rem">${b.map(x=>`<span title="${x.l}${x.ok?' ✓':' (à débloquer)'}" style="opacity:${x.ok?1:.25};font-size:1.05rem;margin-right:4px">${x.i}</span>`).join('')} <b>${ok.length}/${b.length}</b> badges</div>`;
+}
+function monthSeances(m){
+  const d=new Date(), ms=d.toISOString().slice(0,7);
+  return (m.journal||[]).filter(j=>j.date.slice(0,7)===ms).length;
+}
+function renderMonthStar(){
+  const box=document.getElementById('monthStar'); if(!box) return;
+  const withP=S.members.filter(m=>m.profile);
+  if(!withP.length){ box.innerHTML=''; return; }
+  const best=withP.reduce((a,b)=>monthSeances(b)>monthSeances(a)?b:a);
+  const n=monthSeances(best);
+  if(!n){ box.innerHTML=''; return; }
+  box.innerHTML=`<div class="banner" style="margin-bottom:12px"><b>👑 Glotin du mois : ${best.name} !</b> ${n} séance${n>1?'s':''} ce mois-ci. Chapeau bas ! Les autres, la couronne ne se partage pas... 💪</div>`;
+}
+async function genRecap(){
+  const box=document.getElementById('recapBox');
+  box.innerHTML='<p style="color:var(--muted);font-size:.88rem">Génération du récap...</p>';
+  const lines=[];
+  S.members.forEach(m=>{
+    if(!m.profile) return;
+    lines.push(`- ${m.name} : ${weeksSeances(m)}/${m.profile.days} séances cette semaine, ${Object.keys(m.prs||{}).length} record(s), ${foodDays(m).length} jour(s) d'assiette, ${badgesOf(m).filter(b=>b.ok).length} badges`);
+  });
+  const best=S.members.filter(m=>m.profile).reduce((a,b)=>monthSeances(b)>monthSeances(a)?b:a,null);
+  let txt=`🏋️ RÉCAP FAMILLE GLOT'IN SHAPE 🏋️\n\nSalut la famille, c'est Coach Rock ! Voici le point de la semaine :\n\n${lines.join('\n')}\n\n${best?`👑 Glotin du mois : ${best.name} (${monthSeances(best)} séances), respect !\n\n`:''}Le badge de régularité ne se gagne pas sur le canapé. La semaine prochaine, on remet ça, et en plus dur !\nIT'S GLOTIN TIME ! 🔥`;
+  if(S.mistralKey){
+    try{
+      const ai=await rockAI('Rédige un récap familial sportif motivant (max 12 lignes, avec emojis) basé sur ces données, dans ton style Coach Rock :\n'+lines.join('\n')+(best?`\nGlotin du mois: ${best.name}`:''));
+      if(ai) txt=ai;
+    }catch(e){}
+  }
+  box.innerHTML=`<textarea id="recapTxt" readonly style="width:100%;min-height:180px;background:var(--card2);color:var(--txt);border:1px solid var(--line);border-radius:12px;padding:12px;font-size:.9rem">${txt}</textarea>
+    <div style="display:flex;gap:8px;margin-top:8px"><button class="btn ghost" style="margin-top:0" onclick="copyRecap()">📋 Copier pour WhatsApp</button></div>`;
+}
+function copyRecap(){
+  const t=document.getElementById('recapTxt');
+  t.select();
+  if(navigator.clipboard) navigator.clipboard.writeText(t.value).then(()=>alert('Récap copié ! Colle-le dans le groupe famille 😄'));
+  else { document.execCommand('copy'); alert('Récap copié ! Colle-le dans le groupe famille 😄'); }
+}
 function weeksSeances(m){
   const now=new Date(); const day=(now.getDay()+6)%7; // lundi=0
   const monday=new Date(now); monday.setDate(now.getDate()-day);
@@ -1266,6 +1369,7 @@ function weeksSeances(m){
   return m.journal.filter(j=>j.date>=miso&&j.date<=now.toISOString().slice(0,10)).length;
 }
 function renderFamily(){
+  renderMonthStar();
   const list=document.getElementById('familyList');
   list.innerHTML=S.members.map((m,i)=>{
     const c=COLORS[i%COLORS.length];
@@ -1277,6 +1381,7 @@ function renderFamily(){
       ${m.profile?`· ${ph==='masse'?'🍞 masse':'🔥 sèche'} · ${weeksSeances(m)}/${m.profile.days} séances cette semaine ${last?'· '+last.kg+' kg':''}`
         :'· <i style="color:var(--muted)">questionnaire à compléter</i>'}
       ${lowStock?`<span class="stock-low">· 💊 ${lowStock} produit(s) à surveiller</span>`:''}
+      ${m.profile?badgeLine(m):''}
       </div><div><button class="chip" onclick="S.current='${m.name}';save();renderMembers();nav('prog')">Voir →</button></div></div>`;
   }).join('')||'<p style="color:var(--muted)">Aucun membre. Ajoute la famille Glotin !</p>';
   document.getElementById('familyChart').innerHTML=chartSVG(
@@ -1554,7 +1659,7 @@ const LOGOS=[
   <rect x="2" y="14" width="10" height="12" rx="3" fill="#22c55e"/><rect x="0" y="16" width="4" height="8" rx="2" fill="#22c55e"/>
   <rect x="12" y="17" width="52" height="6" rx="3" fill="#94a3b8"/>
   <rect x="66" y="14" width="10" height="12" rx="3" fill="#22c55e"/><rect x="76" y="16" width="4" height="8" rx="2" fill="#22c55e"/>
-  <text x="38" y="27" font-family="Arial Black,Arial" font-size="16" font-weight="900" fill="#f1f5f9" text-anchor="middle" letter-spacing="2">GIS</text></svg>`},
+  <text x="38" y="27" font-family="Arial Black,Arial" font-size="16" font-weight="900" fill="currentColor" text-anchor="middle" letter-spacing="2">GIS</text></svg>`},
  {id:'fun',name:'😄 Fun',svg:`<svg width="86" height="40" viewBox="0 0 86 40">
   <circle cx="10" cy="10" r="4" fill="#f59e0b"/><circle cx="14" cy="7" r="2" fill="#f59e0b"/><circle cx="16" cy="12" r="2.5" fill="#f59e0b"/>
   <text x="18" y="30" font-family="Comic Sans MS,cursive" font-size="22" font-weight="bold" fill="#f59e0b" transform="rotate(-4 30 20)">G</text>
