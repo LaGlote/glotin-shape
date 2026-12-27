@@ -163,7 +163,10 @@
         <button class="icon-btn" onclick="newMember()" title="Nouveau membre">➕</button>
         <button class="icon-btn" onclick="toggleTheme()" title="Thème clair/sombre">🌗</button>
       </div>
-      <button class="tab" data-tab="quiz" onclick="nav('quiz')" style="padding:7px 16px;font-size:.85rem">📋 Profil</button>
+      <div style="display:flex;align-items:center;gap:8px">
+        <button class="tab" data-tab="quiz" onclick="nav('quiz')" style="padding:7px 16px;font-size:.85rem">📋 Profil</button>
+        <button class="icon-btn" onclick="nav('reglages')" title="Réglages" aria-label="Réglages" style="font-size:1.1rem">⚙️</button>
+      </div>
     </div>
   </header>
 
@@ -176,7 +179,6 @@
     <button class="tab" data-tab="suivi" onclick="nav('suivi')">📊 Suivi</button>
     <button class="tab" data-tab="stock" onclick="nav('stock')">💊 Compléments</button>
     <button class="tab" data-tab="famille" onclick="nav('famille')">👨‍👩‍👧 Famille</button>
-    <button class="tab" data-tab="reglages" onclick="nav('reglages')">⚙️ Réglages</button>
   </div>
 
   <!-- ===== ACCUEIL ===== -->
@@ -871,11 +873,13 @@ function showTuto(name){
 }
 
 /* ================= versions ================= */
-const APP_VERSION="3.8";
+const APP_VERSION="4.0";
 
 if(typeof window!=="undefined"){ window.addEventListener("error",function(ev){ var b=document.getElementById("jsErr"); if(!b){ b=document.createElement("div"); b.id="jsErr"; b.style.cssText="position:fixed;bottom:70px;left:10px;right:10px;background:#e5484d;color:#fff;padding:10px;border-radius:12px;z-index:99999;font-size:.8rem"; document.body.appendChild(b);} b.textContent="Erreur JS: "+(ev&&ev.message?ev.message:"inconnue")+" — v"+APP_VERSION; }); }
 const VERSIONS=[
- {v:"3.8",d:"27 déc. 2026",t:"Accueil, sauvegarde auto, fiabilité",x:["Nouvel écran d accueil : anneaux de progression calories et protéines, poids, séances de la semaine, verdict Coach Rock et actions rapides","Sauvegarde automatique des données dans ton repo GitHub (une fois par jour à l ouverture + bouton manuel)","Statut de sauvegarde visible sur l accueil et dans Réglages"]},
+   {v:"4.0",d:"27 déc. 2026",t:"En-tête optimisé",x:["Profil et roue crantée Réglages alignés sur une seule et même ligne dans le bandeau du haut"]},
+{v:"3.9",d:"27 déc. 2026",t:"Réglages à portée de pouce",x:["Réglages déplacé en haut, à côté de Profil : simple roue crantée ⚙️ dans le bandeau du haut","Barre d onglets allégée : plus de bouton Réglages en bas, plus de lisibilité"]},
+{v:"3.8",d:"27 déc. 2026",t:"Accueil, sauvegarde auto, fiabilité",x:["Nouvel écran d accueil : anneaux de progression calories et protéines, poids, séances de la semaine, verdict Coach Rock et actions rapides","Sauvegarde automatique des données dans ton repo GitHub (une fois par jour à l ouverture + bouton manuel)","Statut de sauvegarde visible sur l accueil et dans Réglages"]},
  {v:"3.7",d:"27 déc. 2026",t:"Design et fluidité",x:["Transition douce à l ouverture de chaque rubrique (fondu + glissement)","Retour tactile sur tous les boutons (effet pressé à l appui, comme une vraie app iOS)","Coach Rock vivant : son portrait respire en douceur, bulles et bannière animées","Défilement fluide, retour en haut automatique au changement d onglet, champs de saisie surlignés à la sélection","Respect du réglage système Réduire les animations"]},
  {v:"3.6",d:"27 déc. 2026",t:"Calories auto-réajustées",x:["Si la variation de poids contredit la phase (prise en sèche, perte en masse), Coach Rock réajuste automatiquement les calories de 200 à 250 kcal dans le bon sens","Il assume la faute avec humour : j avais mal calibré ton apport journalier...","Réajustement appliqué seulement si tes assiettes sont notées (au moins 4 jours sur 7) et si la pesée est significative","Défense du muscle : une sèche trop rapide remonte les calories, une prise trop rapide les réduit"]},
  {v:"3.5",d:"27 déc. 2026",t:"Analyse intelligente des variations de poids",x:["L heure de pesée est enregistrée : Coach Rock détecte les pesées non comparables (ex : 07h à jeun contre 14h après manger)","Une variation dans la fluctuation normale (repas, eau, sel, 1% du poids) est déclarée non significative","Recommandation automatique d une pesée de contrôle le lendemain matin à 07h à jeun, avec rappel de Coach Rock à l ouverture"]},
